@@ -154,9 +154,9 @@ fn index_entry(args: &[String]) -> Result<(), String> {
     } else {
         // Read pack.json from the archive by extracting it to a scratch folder.
         let scratch = std::env::temp_dir().join(format!("infinite-pack-{}", std::process::id()));
-        let result = pack::extract_archive(&file, &scratch).map_err(|e| e.to_string()).and_then(|root| {
-            read_json::<PackManifest>(&root.join(PACK_MANIFEST_FILE)).map_err(|e| e.to_string())
-        });
+        let result = pack::extract_archive(&file, &scratch)
+            .map_err(|e| e.to_string())
+            .and_then(|root| read_json::<PackManifest>(&root.join(PACK_MANIFEST_FILE)).map_err(|e| e.to_string()));
         let _ = fs::remove_dir_all(&scratch);
         result?
     };

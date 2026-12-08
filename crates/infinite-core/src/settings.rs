@@ -13,7 +13,8 @@ use crate::paths::AppPaths;
 pub const BUILD_CURSEFORGE_API_KEY: Option<&str> = option_env!("INFINITE_CURSEFORGE_API_KEY");
 
 /// The official pack list, shown until the player changes their pack lists in Settings.
-pub const DEFAULT_PACK_INDEX: &str = "https://raw.githubusercontent.com/404Developer/hytale-infinite/main/pack-index/index.json";
+pub const DEFAULT_PACK_INDEX: &str =
+    "https://raw.githubusercontent.com/404Developer/hytale-infinite/main/pack-index/index.json";
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]

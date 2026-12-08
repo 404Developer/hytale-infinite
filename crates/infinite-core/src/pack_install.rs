@@ -1083,6 +1083,36 @@ mod tests {
         write_json_pretty(&dir.join(PACK_MANIFEST_FILE), &manifest).unwrap();
     }
 
+    /// The launcher's default pack list resolves and the official pack installs from it.
+    /// Needs the network: `cargo test -p infinite-core -- --ignored`.
+    #[tokio::test]
+    #[ignore = "needs network"]
+    async fn official_pack_index_installs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = AppPaths::new(tmp.path().join("data"));
+        paths.ensure().unwrap();
+        let store = InstanceStore::new(paths.instances());
+        let http = crate::download::http_client("hytale-infinite-tests").unwrap();
+        let ctx = InstallContext {
+            paths: &paths,
+            store: &store,
+            http: &http,
+            curseforge: None,
+            progress: &NoProgress,
+            concurrency: 2,
+            task: "test".into(),
+        };
+        let index = fetch_index(&http, crate::settings::DEFAULT_PACK_INDEX).await.unwrap();
+        let entry = index.packs.iter().find(|p| p.id == "hytale-infinite").expect("official pack is listed");
+        assert!(entry.url.starts_with("https://"), "relative URL resolved: {}", entry.url);
+        let (inst, _) =
+            install_new_instance(&ctx, PackOrigin::Url { url: entry.url.clone() }, None, entry.sha256.clone())
+                .await
+                .unwrap();
+        let pack = inst.pack.as_ref().unwrap();
+        assert_eq!((pack.id.as_str(), pack.version.as_str()), ("hytale-infinite", entry.version.as_str()));
+    }
+
     #[tokio::test]
     async fn install_update_preserves_choices_and_edits() {
         let tmp = tempfile::tempdir().unwrap();
