@@ -1,0 +1,17 @@
+{
+  "formatVersion": 1,
+  "name": "Hytale: Infinite",
+  "packs": [
+    {
+      "id": "hytale-infinite",
+      "name": "Hytale: Infinite",
+      "summary": "The official pack: tech, magic, exploration and quests. Early days: the mod list is being built.",
+      "authors": ["Hytale: Infinite team"],
+      "tags": ["official", "kitchen sink"],
+      "version": "0.0.1",
+      "url": "../packs/hytale-infinite/pack.json",
+      "website": "https://github.com/404Developer/hytale-infinite",
+      "modCount": 0
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Hytale: Infinite pack manifest (pack.json), format version 1",
+  "description": "See docs/PACK_FORMAT.md. The launcher and `infinite-pack validate` apply the same rules.",
+  "type": "object",
+  "required": ["formatVersion", "id", "name", "version"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "formatVersion": { "const": 1 },
+    "id": { "$ref": "#/$defs/id", "description": "Stable pack id. Never change it: updates find the installed pack by id." },
+    "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "version": { "type": "string", "minLength": 1, "description": "Semver recommended, e.g. 1.4.0." },
+    "summary": { "type": "string", "maxLength": 200 },
+    "description": { "type": "string" },
+    "authors": { "type": "array", "items": { "type": "string" } },
+    "license": { "type": "string" },
+    "links": {
+      "type": "object",
+      "properties": {
+        "website": { "$ref": "#/$defs/webUrl" },
+        "discord": { "$ref": "#/$defs/webUrl" },
+        "source": { "$ref": "#/$defs/webUrl" },
+        "issues": { "$ref": "#/$defs/webUrl" }
+      },
+      "additionalProperties": false
+    },
+    "news": { "type": "string", "pattern": "^https://", "description": "News feed shown on the home screen while this pack is selected." },
+    "branding": {
+      "type": "object",
+      "properties": {
+        "logo": { "$ref": "#/$defs/image", "description": "Replaces the logo top-left. Transparent PNG, about 600x280." },
+        "background": { "$ref": "#/$defs/image", "description": "Replaces the animated background. 2048x1280 recommended." },
+        "icon": { "$ref": "#/$defs/image", "description": "Square icon for lists. 256x256 recommended." },
+        "accent": { "$ref": "#/$defs/color", "description": "Play button and highlights." },
+        "accentAlt": { "$ref": "#/$defs/color", "description": "Second colour for gradients." }
+      },
+      "additionalProperties": false
+    },
+    "game": {
+      "type": "object",
+      "properties": {
+        "patchline": { "type": "string", "description": "Recommended Hytale patchline, e.g. release." },
+        "minVersion": { "type": "string", "description": "Oldest Hytale version the pack supports (informational)." }
+      },
+      "additionalProperties": false
+    },
+    "mods": { "type": "array", "items": { "$ref": "#/$defs/mod" } },
+    "overrides": { "type": "string", "default": "overrides", "description": "Folder copied into the instance's UserData." }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$" },
+    "webUrl": { "type": "string", "pattern": "^https?://" },
+    "image": { "type": "string", "description": "An https:// URL or a relative path inside the pack, e.g. branding/logo.png." },
+    "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+    "hashes": {
+      "type": "object",
+      "properties": {
+        "sha1": { "type": "string", "pattern": "^[0-9a-fA-F]{40}$" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" }
+      },
+      "additionalProperties": false
+    },
+    "mod": {
+      "type": "object",
+      "required": ["id", "source"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id", "description": "Unique in the pack and stable across versions (keeps players' on/off choices)." },
+        "name": { "type": "string" },
+        "category": { "type": "string", "description": "Group in the launcher's mod list, e.g. Core, Tech, Quality of Life." },
+        "description": { "type": "string" },
+        "required": { "type": "boolean", "default": true, "description": "Players can't turn required mods off." },
+        "enabledByDefault": { "type": "boolean", "default": true, "description": "For optional mods: on after the first install?" },
+        "source": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["type", "projectId", "fileId"],
+              "properties": {
+                "type": { "const": "curseforge" },
+                "projectId": { "type": "integer", "minimum": 1 },
+                "fileId": { "type": "integer", "minimum": 1 }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "required": ["type", "url"],
+              "properties": {
+                "type": { "const": "url" },
+                "url": { "type": "string", "pattern": "^https://" },
+                "fileName": { "type": "string", "pattern": "^[^/\\\\]+$" }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "required": ["type", "path"],
+              "properties": {
+                "type": { "const": "file" },
+                "path": { "type": "string", "description": "Relative path inside the pack, e.g. mods/my-mod-1.0.0.jar." }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "hashes": { "$ref": "#/$defs/hashes", "description": "Required for url sources; recommended for all." },
+        "size": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    }
+  }
+}

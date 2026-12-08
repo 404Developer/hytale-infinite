@@ -1,0 +1,24 @@
+{
+  "$schema": "../../docs/schemas/pack-v1.schema.json",
+  "formatVersion": 1,
+  "id": "hytale-infinite",
+  "name": "Hytale: Infinite",
+  "version": "0.0.1",
+  "summary": "The official Hytale: Infinite pack: tech, magic, exploration and quests. Early days: the mod list is being built.",
+  "description": "A big, everything-included modpack for Hytale in the spirit of the classic kitchen-sink packs, with hand-tuned configs and quests tying it together. Optional mods can be switched off in the launcher.",
+  "authors": ["Hytale: Infinite team"],
+  "links": {
+    "website": "https://github.com/404Developer/hytale-infinite",
+    "source": "https://github.com/404Developer/hytale-infinite",
+    "issues": "https://github.com/404Developer/hytale-infinite/issues"
+  },
+  "news": "https://raw.githubusercontent.com/404Developer/hytale-infinite/main/news/news.json",
+  "branding": {
+    "accent": "#8b86ff",
+    "accentAlt": "#58d5ff"
+  },
+  "game": {
+    "patchline": "release"
+  },
+  "mods": []
+}

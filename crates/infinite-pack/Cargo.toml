@@ -1,0 +1,11 @@
+[package]
+name = "infinite-pack"
+description = "Command-line tools for Hytale: Infinite pack makers: validate and build .infpack files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+infinite-core.workspace = true
+serde_json.workspace = true

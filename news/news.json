@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "title": "The launcher is here",
+      "summary": "Hytale: Infinite can now run Hytale and modpacks side by side. Next up: choosing and making the mods for the pack.",
+      "url": "https://github.com/404Developer/hytale-infinite",
+      "date": "2026-12-08"
+    },
+    {
+      "title": "Make your own pack",
+      "summary": "Anyone can publish a pack for the launcher. The pack format guide explains how.",
+      "url": "https://github.com/404Developer/hytale-infinite/blob/main/docs/PACK_FORMAT.md",
+      "date": "2026-12-08"
+    }
+  ]
+}

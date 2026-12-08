@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Hytale: Infinite app icon (original artwork). -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a197ff"/>
+      <stop offset="0.5" stop-color="#5b46d6"/>
+      <stop offset="1" stop-color="#1c1754"/>
+    </linearGradient>
+    <linearGradient id="fg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.55" stop-color="#bfefff"/>
+      <stop offset="1" stop-color="#58d5ff"/>
+    </linearGradient>
+    <radialGradient id="shine" cx="0.3" cy="0.2" r="0.6">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)"/>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#shine)"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path id="inf" d="M512,512 C452,412 392,352 312,352 C222,352 162,432 162,512 C162,592 222,672 312,672 C392,672 452,612 512,512 C572,412 632,352 712,352 C802,352 862,432 862,512 C862,592 802,672 712,672 C632,672 572,612 512,512 Z" transform="translate(0,22)" stroke="#120d33" stroke-width="150"/>
+    <path d="M512,512 C452,412 392,352 312,352 C222,352 162,432 162,512 C162,592 222,672 312,672 C392,672 452,612 512,512 C572,412 632,352 712,352 C802,352 862,432 862,512 C862,592 802,672 712,672 C632,672 572,612 512,512 Z" stroke="#120d33" stroke-width="150"/>
+    <path d="M512,512 C452,412 392,352 312,352 C222,352 162,432 162,512 C162,592 222,672 312,672 C392,672 452,612 512,512 C572,412 632,352 712,352 C802,352 862,432 862,512 C862,592 802,672 712,672 C632,672 572,612 512,512 Z" stroke="url(#fg)" stroke-width="92"/>
+  </g>
+</svg>
