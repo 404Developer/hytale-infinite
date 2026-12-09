@@ -23,11 +23,11 @@
         "decorations": false,
         "shadow": true,
         "center": true,
-        "backgroundColor": "#0b1020"
+        "backgroundColor": "#061214"
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: asset: http://asset.localhost https:; media-src 'self' asset: http://asset.localhost https:; connect-src 'self' ipc: http://ipc.localhost",
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: asset: http://asset.localhost https:; media-src 'self' blob: asset: http://asset.localhost https:; connect-src 'self' ipc: http://ipc.localhost",
       "devCsp": null,
       "assetProtocol": {
         "enable": true,

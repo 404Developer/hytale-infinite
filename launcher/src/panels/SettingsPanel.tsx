@@ -39,7 +39,6 @@ export function SettingsPanel() {
     newsFeed: nullIfEmpty(draft.newsFeed),
     hytaleDataDir: nullIfEmpty(draft.hytaleDataDir),
     officialLauncherPath: nullIfEmpty(draft.officialLauncherPath),
-    vanillaUserDataDir: nullIfEmpty(draft.vanillaUserDataDir),
     packIndexes: indexes
       .split(/\r?\n/)
       .map((s) => s.trim())
@@ -95,21 +94,22 @@ export function SettingsPanel() {
             <span className="truncate" title={env?.dataDir}>
               {env?.dataDir}
             </span>
-            <span>Unmodded game data</span>
+            <span>Your game data</span>
             <span className="truncate" title={env?.vanillaUserDataDir}>
               {env?.vanillaUserDataDir}
             </span>
           </div>
           <p className="dim small">
-            Hytale is installed, updated and signed in to by the official Hytale Launcher. Hytale: Infinite only tells it
-            which game data folder to use, so every modpack gets its own mods, worlds and settings.
+            Hytale is installed, updated and signed in to by the official Hytale Launcher. While you play a modpack, its
+            mods and worlds stand in for your own, which come back when you quit. Your settings and keybinds stay the
+            same everywhere.
           </p>
           <div className="row gap wrap">
             <button className="btn btn-sm" onClick={() => openFolder("hytaleData")}>
               <FolderOpen size={14} /> Hytale folder
             </button>
             <button className="btn btn-sm" onClick={() => openFolder("vanillaUserData")}>
-              <FolderOpen size={14} /> Unmodded game data
+              <FolderOpen size={14} /> Your game data
             </button>
             <button className="btn btn-sm" onClick={() => openFolder("launcherData")}>
               <FolderOpen size={14} /> Hytale: Infinite data
@@ -126,15 +126,6 @@ export function SettingsPanel() {
                 value={draft.officialLauncherPath ?? ""}
                 placeholder={env?.launcherPath ?? "hytale-launcher.exe"}
                 onChange={(e) => set("officialLauncherPath", e.target.value)}
-                spellCheck={false}
-              />
-            </Field>
-            <Field label="Unmodded game data folder" hint="Used when you play Hytale without mods">
-              <input
-                className="input"
-                value={draft.vanillaUserDataDir ?? ""}
-                placeholder={env?.vanillaUserDataDir}
-                onChange={(e) => set("vanillaUserDataDir", e.target.value)}
                 spellCheck={false}
               />
             </Field>
@@ -200,6 +191,20 @@ export function SettingsPanel() {
                 </button>
               ))}
             </div>
+          </Field>
+          <Field label="Hytale's window">
+            <div className="row gap toggle-row">
+              <Toggle checked={draft.renameGameWindow} onChange={(v) => set("renameGameWindow", v)} />
+              <span>Call it “{BRAND.name}”</span>
+            </div>
+            <div className="row gap toggle-row">
+              <Toggle checked={draft.showMenuLogo} onChange={(v) => set("showMenuLogo", v)} />
+              <span>Put the animated logo on its main menu</span>
+            </div>
+            <p className="dim small">
+              Windows only. The logo is added to your copy of Hytale as it starts from here, and taken out again when it
+              closes. Starting Hytale from the official launcher shows its own logo.
+            </p>
           </Field>
           <Field label="Downloads at once">
             <input

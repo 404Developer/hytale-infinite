@@ -17,11 +17,28 @@ use tauri::{AppHandle, Emitter};
 
 pub const USER_AGENT: &str = concat!("HytaleInfiniteLauncher/", env!("CARGO_PKG_VERSION"));
 
+/// What Hytale: Infinite is doing with the official launcher during a launch session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Assist {
+    /// Nothing: the game is running, or the player presses PLAY in the official launcher.
+    Off,
+    /// Starting the game through the official launcher, out of sight.
+    Starting,
+    /// The official launcher is updating Hytale; the game starts when it's done.
+    Updating,
+    /// The official launcher is on screen for the player to sign in; the game starts after.
+    SignIn,
+    /// The official launcher is on screen because it needs the player.
+    NeedsYou,
+}
+
 /// The live launch session plus the last phase we reported to the UI.
 #[derive(Debug, Clone)]
 pub struct ActiveSession {
     pub session: LaunchSession,
     pub phase: LaunchPhase,
+    pub assist: Assist,
 }
 
 pub struct AppState {

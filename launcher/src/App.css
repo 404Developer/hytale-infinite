@@ -1,31 +1,48 @@
 /* Hytale: Infinite launcher. Layout follows the official launcher (1024x640, fixed size); the
-   art, logo and colours are original. Accent colours come from the selected pack. */
+   art, logo and colours are original, taken from the Hytale: Infinite emblem: brass on deep teal,
+   with the accent's cyan glow kept for what can be done (PLAY, toggles, progress, the tab you're
+   on) and copper and amber for warmth. Framed things have cut corners, like machined plates,
+   rather than rounded ones; controls are solid, not frosted glass. */
 
 :root {
-  --accent: #8b86ff;
-  --accent-2: #58d5ff;
-  --accent-ink: #141833;
-  --accent-hover: #9d99ff;
-  --accent-press: #7a76e0;
+  /* Defaults; the store sets these from the selected pack's colours. */
+  --accent: #36d6cb;
+  --accent-2: #f0bb5c;
+  --accent-ink: #062022;
+  --accent-2-ink: #062022;
+  --accent-hover: #4edbd1;
+  --accent-press: #30bcb3;
 
-  --bg: #0b1020;
-  --navy: #10162f;
-  --navy-2: #161d3d;
-  --navy-3: #1e2650;
-  --panel: rgba(13, 18, 40, 0.96);
-  --line: rgba(255, 255, 255, 0.08);
-  --line-2: rgba(255, 255, 255, 0.14);
-  --text: #eef0ff;
-  --muted: #b2b7d8;
-  --dim: #8188b0;
-  --warn: #ffc56b;
-  --danger: #ff6b81;
+  /* The emblem's brass: frames, trim and labels. Packs don't change these. */
+  --brass: #b88949;
+  --brass-hi: #ecd29c;
+  --brass-lo: #5c3d1d;
+  --trim: rgba(205, 160, 96, 0.36);
+  --trim-hi: rgba(236, 205, 150, 0.66);
+  --label: #d9b97d;
+
+  --bg: #061214;
+  --surface: #0b1d21;
+  --surface-2: #0f262b;
+  --surface-3: #15323a;
+  --panel: rgba(8, 22, 26, 0.97);
+  --line: rgba(196, 236, 228, 0.08);
+  --line-2: rgba(196, 236, 228, 0.15);
+  --text: #ecf3ee;
+  --text-strong: #f8fbf7;
+  --muted: #a9beb8;
+  --dim: #76918b;
+  --warn: #ffab4a;
+  --danger: #ff6f6f;
   --ok: #4fdc9b;
   --cf: #f16436;
 
-  --radius: 6px;
-  --radius-lg: 10px;
-  --shadow: 0 10px 30px rgba(3, 5, 18, 0.55);
+  /* Framed things (news cards, PLAY, dialogs) cut their top-left and bottom-right corners with
+     clip-path. The frame is the element's own background showing through its padding, and
+     what's inside cuts the same corner, 0.6px less per 1px of frame. */
+  --radius: 3px;
+  --radius-lg: 4px;
+  --shadow: 0 10px 28px rgba(0, 5, 6, 0.6);
 
   font-family: "Nunito Sans", "Segoe UI", system-ui, sans-serif;
   font-size: 14px;
@@ -96,9 +113,9 @@ h3 {
   margin: 0 0 10px;
   font-size: 13px;
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--label);
 }
 
 /* ------------------------------------------------------------------------------------------ */
@@ -143,9 +160,9 @@ h3 {
 /* Keeps text readable on the left and bottom, like the official launcher's vignette. */
 .scene-shade {
   background:
-    linear-gradient(90deg, rgba(6, 9, 26, 0.72) 0%, rgba(6, 9, 26, 0.35) 38%, rgba(6, 9, 26, 0) 62%),
-    linear-gradient(0deg, rgba(6, 9, 26, 0.75) 0%, rgba(6, 9, 26, 0) 32%),
-    linear-gradient(180deg, rgba(6, 9, 26, 0.45) 0%, rgba(6, 9, 26, 0) 18%);
+    linear-gradient(90deg, rgba(3, 12, 14, 0.74) 0%, rgba(3, 12, 14, 0.36) 38%, rgba(3, 12, 14, 0) 62%),
+    linear-gradient(0deg, rgba(3, 12, 14, 0.78) 0%, rgba(3, 12, 14, 0) 32%),
+    linear-gradient(180deg, rgba(3, 12, 14, 0.45) 0%, rgba(3, 12, 14, 0) 18%);
 }
 
 /* ------------------------------------------------------------------------------------------ */
@@ -168,13 +185,13 @@ h3 {
   width: 44px;
   display: grid;
   place-items: center;
-  color: rgba(238, 240, 255, 0.85);
+  color: rgba(236, 243, 238, 0.85);
   transition: background 0.12s, color 0.12s;
 }
 
 .winbtn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
+  background: rgba(196, 236, 228, 0.1);
+  color: var(--text-strong);
 }
 
 .winbtn-close:hover {
@@ -208,43 +225,12 @@ h3 {
   filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
 }
 
-.logo-svg {
-  overflow: visible;
-  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.5));
-}
-
-.logo-word {
-  font-family: "Lilita One", "Nunito Sans", sans-serif;
-  font-size: 78px;
-  text-anchor: middle;
-  letter-spacing: 1px;
-}
-
-.logo-depth {
-  fill: #1a1446;
-}
-
-.logo-outline {
-  fill: none;
-  stroke: #120d33;
-  stroke-width: 9px;
-  stroke-linejoin: round;
-  paint-order: stroke;
-}
-
-.logo-ribbon rect {
-  fill: #120d33;
-  stroke: var(--accent);
-  stroke-width: 1.5px;
-}
-
-.logo-ribbon text {
-  font-family: "Nunito Sans", sans-serif;
-  font-weight: 900;
-  font-size: 10.5px;
-  letter-spacing: 0.16em;
-  text-anchor: middle;
-  fill: #e9ecff;
+/* The animated emblem (4:3), in the space above the news cards. */
+.logo-emblem {
+  left: 26px;
+  top: 12px;
+  width: 276px;
+  height: 207px;
 }
 
 /* ------------------------------------------------------------------------------------------ */
@@ -268,9 +254,8 @@ h3 {
   gap: 8px;
   padding: 0 10px 0 12px;
   border-radius: var(--radius);
-  background: rgba(12, 16, 38, 0.72);
-  border: 1px solid var(--line-2);
-  backdrop-filter: blur(6px);
+  background: rgba(6, 18, 21, 0.86);
+  border: 1px solid var(--trim);
   font-weight: 700;
   transition: background 0.12s, border-color 0.12s;
 }
@@ -279,8 +264,8 @@ h3 {
 .select-btn:hover:not(:disabled),
 .topmenu-btn.open,
 .select-btn.open {
-  background: rgba(22, 28, 62, 0.9);
-  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(12, 32, 37, 0.94);
+  border-color: var(--trim-hi);
 }
 
 .select-btn:disabled {
@@ -307,7 +292,7 @@ h3 {
   height: 8px;
   border-radius: 50%;
   background: var(--accent-2);
-  box-shadow: 0 0 8px var(--accent-2);
+  box-shadow: 0 0 0 2px rgba(240, 187, 92, 0.18);
 }
 
 .menu {
@@ -317,7 +302,7 @@ h3 {
   padding: 6px;
   border-radius: var(--radius-lg);
   background: var(--panel);
-  border: 1px solid var(--line-2);
+  border: 1px solid var(--trim);
   box-shadow: var(--shadow);
   animation: pop 0.12s ease-out;
 }
@@ -342,7 +327,7 @@ h3 {
 
 .menu-item:hover:not(:disabled),
 .menu-item.active {
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(130, 225, 214, 0.08);
 }
 
 .menu-icon {
@@ -371,7 +356,7 @@ h3 {
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--dim);
+  color: var(--label);
 }
 
 .menu-empty {
@@ -428,26 +413,32 @@ h3 {
   left: 0;
   display: flex;
   gap: 14px;
+  /* Follows the cut corners, which a box-shadow wouldn't. */
+  filter: drop-shadow(0 6px 12px rgba(0, 6, 8, 0.5));
 }
 
 .news-card {
+  --cut: 10px;
   width: 303px;
   height: 244px;
   display: flex;
   flex-direction: column;
-  border-radius: var(--radius);
-  overflow: hidden;
+  padding: 1px;
   text-align: left;
-  background: var(--navy);
-  box-shadow: 0 8px 24px rgba(2, 4, 16, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s;
+  background: linear-gradient(165deg, var(--trim-hi), var(--trim) 38%, rgba(205, 160, 96, 0.22));
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
 }
 
 .news-card:hover:not(:disabled) {
-  transform: translateY(-3px);
-  border-color: rgba(255, 255, 255, 0.18);
-  box-shadow: 0 14px 30px rgba(2, 4, 16, 0.55);
+  background: linear-gradient(165deg, var(--brass-hi), var(--trim-hi) 42%, var(--trim));
+}
+
+.news-card .news-image {
+  clip-path: polygon(calc(var(--cut) - 0.6px) 0, 100% 0, 100% 100%, 0 100%, 0 calc(var(--cut) - 0.6px));
+}
+
+.news-card .news-text {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut) + 0.6px), calc(100% - var(--cut) + 0.6px) 100%, 0 100%);
 }
 
 .news-card:disabled {
@@ -459,7 +450,7 @@ h3 {
   height: 160px;
   flex: none;
   overflow: hidden;
-  background: var(--navy-2);
+  background: var(--surface-2);
 }
 
 .news-image img {
@@ -467,25 +458,27 @@ h3 {
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform 0.35s ease;
+  transition: filter 0.2s;
 }
 
 .news-card:hover .news-image img,
-.news-card:hover .art-icon {
-  transform: scale(1.04);
+.news-card:hover .card-art {
+  filter: brightness(1.12);
 }
 
 .news-text {
   flex: 1;
   padding: 10px 14px 12px;
-  background: linear-gradient(180deg, #131a38, #0f1530);
+  border-top: 1px solid rgba(205, 160, 96, 0.45);
+  background: linear-gradient(180deg, #0f262b, #0a1b1f);
   min-height: 0;
 }
 
 .news-title {
-  font-weight: 900;
-  font-size: 13.5px;
-  letter-spacing: 0.04em;
+  font-family: "Lilita One", sans-serif;
+  font-weight: 400;
+  font-size: 15px;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;
   overflow: hidden;
@@ -508,51 +501,18 @@ h3 {
   color: var(--dim);
 }
 
-/* Built-in card art */
+/* Built-in card art: a pixel-art scene (CardArt). */
 .news-art {
-  display: grid;
-  place-items: center;
+  position: relative;
 }
 
-.art-grid {
+.card-art {
   position: absolute;
   inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
-  background-size: 20px 20px;
-  mask-image: radial-gradient(circle at 50% 55%, #000 0%, transparent 75%);
-}
-
-.art-icon {
-  position: relative;
-  color: #fff;
-  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.35));
-  transition: transform 0.35s ease;
-}
-
-.art-welcome {
-  background:
-    radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.25), transparent 40%),
-    linear-gradient(135deg, var(--accent) 0%, #4a3ab8 55%, #24195f 100%);
-}
-
-.art-create {
-  background:
-    radial-gradient(circle at 75% 25%, rgba(255, 255, 255, 0.22), transparent 42%),
-    linear-gradient(135deg, #39d6a0 0%, #188a7c 55%, #0d3f4f 100%);
-}
-
-.art-pack {
-  background:
-    radial-gradient(circle at 25% 30%, rgba(255, 255, 255, 0.22), transparent 42%),
-    linear-gradient(135deg, var(--accent-2) 0%, var(--accent) 60%, #2a2370 100%);
-}
-
-.art-browse {
-  background:
-    radial-gradient(circle at 70% 30%, rgba(255, 255, 255, 0.24), transparent 42%),
-    linear-gradient(135deg, #ffb062 0%, #f0607e 55%, #7a2b6e 100%);
+  width: 100%;
+  height: 100%;
+  display: block;
+  transition: filter 0.2s;
 }
 
 .news-list {
@@ -565,13 +525,13 @@ h3 {
   gap: 14px;
   text-align: left;
   border-radius: var(--radius);
-  background: var(--navy-2);
+  background: var(--surface-2);
   overflow: hidden;
-  border: 1px solid var(--line);
+  border: 1px solid var(--trim);
 }
 
 .news-list-item:hover:not(:disabled) {
-  border-color: var(--line-2);
+  border-color: var(--trim-hi);
 }
 
 .news-list-item .news-image {
@@ -611,7 +571,7 @@ h3 {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: 2px;
   color: var(--accent-ink);
   background: var(--accent);
 }
@@ -638,7 +598,7 @@ h3 {
 }
 
 .select-option:hover {
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(130, 225, 214, 0.08);
 }
 
 .select-option.active {
@@ -652,8 +612,9 @@ h3 {
   flex: none;
   display: grid;
   place-items: center;
-  border-radius: 6px;
-  background: linear-gradient(135deg, #3a4277, #232a55);
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, #1d4a4e, #0f2a2e);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -2px 0 rgba(0, 0, 0, 0.25);
 }
 
 .select-option-text {
@@ -670,61 +631,91 @@ h3 {
   color: var(--dim);
 }
 
+/* The one big action, and the eye's resting place: an accent-lit plate in a brass frame. */
 .play {
+  --cut: 8px;
   margin-top: 9px;
   display: flex;
-  height: 42px;
-  border-radius: var(--radius);
-  overflow: hidden;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+  gap: 2px;
+  height: 46px;
+  padding: 2px;
+  background: linear-gradient(180deg, var(--brass-hi) 0%, var(--brass) 48%, var(--brass-lo) 100%);
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
 }
 
 .play-main,
 .play-gear {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--accent);
   color: var(--accent-ink);
-  transition: background 0.12s, filter 0.12s;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.14) 100%),
+    var(--accent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -2px 0 rgba(0, 0, 0, 0.2);
+  transition: background-color 0.12s;
 }
 
 .play-main {
-  width: 187px;
+  flex: 1;
   gap: 8px;
-  font-weight: 900;
-  font-size: 17px;
-  letter-spacing: 0.08em;
+  overflow: hidden;
+  font-family: "Lilita One", sans-serif;
+  font-weight: 400;
+  font-size: 21px;
+  letter-spacing: 0.14em;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  clip-path: polygon(calc(var(--cut) - 1.2px) 0, 100% 0, 100% 100%, 0 100%, 0 calc(var(--cut) - 1.2px));
 }
 
 .play-gear {
   width: 32px;
-  border-left: 1px solid rgba(0, 0, 0, 0.22);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut) + 1.2px), calc(100% - var(--cut) + 1.2px) 100%, 0 100%);
 }
 
 .play-main:hover:not(:disabled),
 .play-gear:hover {
-  background: var(--accent-hover);
+  background-color: var(--accent-hover);
 }
 
 .play-main:active:not(:disabled),
 .play-gear:active {
-  background: var(--accent-press);
+  background-color: var(--accent-press);
 }
 
 .play-main:disabled {
   cursor: default;
 }
 
-.play.is-running .play-main {
-  background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--accent));
-  background-size: 200% 100%;
-  animation: shimmer 3s linear infinite;
+/* Now and then a glint crosses the plate, as across the emblem; steadily while Hytale runs. */
+.play-main::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.5) 50%, transparent 62%);
+  transform: translateX(-120%);
+  animation: glint 9s ease-in-out 2s infinite;
+  pointer-events: none;
 }
 
-@keyframes shimmer {
+.play.is-running .play-main::after {
+  animation: glint-run 2.4s linear infinite;
+}
+
+@keyframes glint {
+  0%,
+  86% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+@keyframes glint-run {
   to {
-    background-position: -200% 0;
+    transform: translateX(120%);
   }
 }
 
@@ -736,7 +727,7 @@ h3 {
   white-space: nowrap;
   font-size: 12.5px;
   font-weight: 600;
-  color: rgba(238, 240, 255, 0.82);
+  color: rgba(236, 243, 238, 0.84);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
 }
 
@@ -768,14 +759,15 @@ h3 {
   display: grid;
   place-items: center;
   border-radius: var(--radius);
-  background: rgba(12, 16, 38, 0.72);
-  border: 1px solid var(--line-2);
-  color: #fff;
-  transition: background 0.12s;
+  background: rgba(6, 18, 21, 0.86);
+  border: 1px solid var(--trim);
+  color: var(--text);
+  transition: background 0.12s, border-color 0.12s;
 }
 
 .social-btn:hover {
-  background: #5865f2;
+  background: rgba(12, 32, 37, 0.94);
+  border-color: var(--trim-hi);
 }
 
 .disclaimer {
@@ -792,7 +784,7 @@ h3 {
 
 .disclaimer-text {
   font-size: 10.5px;
-  color: rgba(238, 240, 255, 0.7);
+  color: rgba(236, 243, 238, 0.7);
 }
 
 /* ------------------------------------------------------------------------------------------ */
@@ -813,10 +805,9 @@ h3 {
 .dock-card {
   padding: 12px 14px;
   border-radius: var(--radius-lg);
-  background: rgba(13, 18, 40, 0.9);
-  border: 1px solid var(--line-2);
+  background: rgba(8, 22, 26, 0.95);
+  border: 1px solid var(--trim);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(8px);
   animation: pop 0.18s ease-out;
 }
 
@@ -832,7 +823,7 @@ h3 {
   flex: none;
   display: grid;
   place-items: center;
-  border-radius: 8px;
+  border-radius: var(--radius);
   color: var(--accent-ink);
   background: var(--accent);
 }
@@ -877,8 +868,8 @@ h3 {
   align-items: flex-start;
   padding: 10px 10px 10px 12px;
   border-radius: var(--radius-lg);
-  background: rgba(13, 18, 40, 0.96);
-  border: 1px solid var(--line-2);
+  background: rgba(8, 22, 26, 0.97);
+  border: 1px solid var(--trim);
   box-shadow: var(--shadow);
   animation: slide-in 0.2s ease-out;
 }
@@ -939,14 +930,14 @@ h3 {
   z-index: 40;
   display: grid;
   place-items: center;
-  background: rgba(4, 6, 18, 0.62);
+  background: rgba(2, 9, 11, 0.66);
   backdrop-filter: blur(3px);
   animation: fade 0.15s ease-out;
 }
 
 .modal-backdrop .modal-backdrop {
   z-index: 45;
-  background: rgba(4, 6, 18, 0.5);
+  background: rgba(2, 9, 11, 0.5);
 }
 
 @keyframes fade {
@@ -956,16 +947,27 @@ h3 {
 }
 
 .modal {
+  --cut: 14px;
+  position: relative;
+  isolation: isolate;
   width: 480px;
   max-height: calc(100% - 60px);
   display: flex;
   flex-direction: column;
-  border-radius: 12px;
-  background: linear-gradient(180deg, #151c3c 0%, #10162f 100%);
-  border: 1px solid var(--line-2);
-  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6);
+  padding: 1px;
+  background: linear-gradient(165deg, var(--trim-hi), var(--trim) 30%, rgba(205, 160, 96, 0.24));
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
   animation: pop 0.16s ease-out;
   overflow: hidden;
+}
+
+.modal::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  background: linear-gradient(180deg, #10282d 0%, #0b1d21 100%);
+  clip-path: polygon(calc(var(--cut) - 0.6px) 0, 100% 0, 100% calc(100% - var(--cut) + 0.6px), calc(100% - var(--cut) + 0.6px) 100%, 0 100%, 0 calc(var(--cut) - 0.6px));
 }
 
 .modal-wide {
@@ -983,7 +985,7 @@ h3 {
 .modal-icon {
   display: grid;
   place-items: center;
-  color: var(--accent);
+  color: var(--label);
 }
 
 .modal-titles {
@@ -993,8 +995,10 @@ h3 {
 
 .modal-titles h2 {
   margin: 0;
-  font-size: 19px;
-  font-weight: 900;
+  font-family: "Lilita One", sans-serif;
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1028,7 +1032,8 @@ h3 {
   gap: 8px;
   padding: 12px 20px;
   border-top: 1px solid var(--line);
-  background: rgba(0, 0, 0, 0.15);
+  background: rgba(0, 0, 0, 0.18);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut) + 0.6px), calc(100% - var(--cut) + 0.6px) 100%, 0 100%);
 }
 
 /* ------------------------------------------------------------------------------------------ */
@@ -1045,13 +1050,14 @@ h3 {
   border-radius: var(--radius);
   font-weight: 700;
   white-space: nowrap;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(196, 236, 228, 0.07);
   border: 1px solid var(--line-2);
   transition: background 0.12s, border-color 0.12s, opacity 0.12s;
 }
 
 .btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(196, 236, 228, 0.13);
+  border-color: var(--trim);
 }
 
 .btn:disabled {
@@ -1068,10 +1074,12 @@ h3 {
   background: var(--accent);
   border-color: transparent;
   color: var(--accent-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -2px 0 rgba(0, 0, 0, 0.18);
 }
 
 .btn-primary:hover:not(:disabled) {
   background: var(--accent-hover);
+  border-color: transparent;
 }
 
 .btn-ghost {
@@ -1082,13 +1090,13 @@ h3 {
 .btn-danger {
   background: color-mix(in srgb, var(--danger) 18%, transparent);
   border-color: color-mix(in srgb, var(--danger) 45%, transparent);
-  color: #ffd5dc;
+  color: #ffd9d6;
 }
 
 .btn-danger:hover:not(:disabled),
 .btn-danger.armed {
   background: var(--danger);
-  color: #fff;
+  color: var(--text-strong);
 }
 
 .icon-btn {
@@ -1103,8 +1111,8 @@ h3 {
 }
 
 .icon-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
+  background: rgba(196, 236, 228, 0.1);
+  color: var(--text-strong);
 }
 
 .icon-btn:disabled {
@@ -1138,7 +1146,7 @@ h3 {
 }
 
 .linkish:hover:not(:disabled) {
-  color: #fff;
+  color: var(--text-strong);
   text-decoration: underline;
 }
 
@@ -1180,7 +1188,7 @@ textarea.input {
 }
 
 .input::placeholder {
-  color: #5d6490;
+  color: #5f7c77;
 }
 
 .select-native {
@@ -1191,7 +1199,7 @@ textarea.input {
 }
 
 .select-native option {
-  background: #161d3d;
+  background: var(--surface-2);
 }
 
 .color {
@@ -1243,19 +1251,19 @@ textarea.input {
 
 .segmented button {
   padding: 4px 12px;
-  border-radius: 4px;
+  border-radius: 2px;
   font-weight: 700;
   font-size: 13px;
   color: var(--muted);
 }
 
 .segmented button:hover {
-  color: #fff;
+  color: var(--text-strong);
 }
 
 .segmented button.active {
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
+  background: rgba(196, 236, 228, 0.12);
+  color: var(--text-strong);
 }
 
 .toggle {
@@ -1263,8 +1271,9 @@ textarea.input {
   width: 38px;
   height: 22px;
   flex: none;
-  border-radius: 11px;
-  background: #343b66;
+  border-radius: var(--radius);
+  background: #23393c;
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.25);
   transition: background 0.15s;
 }
 
@@ -1282,9 +1291,9 @@ textarea.input {
   left: 3px;
   width: 16px;
   height: 16px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  border-radius: 2px;
+  background: #eef5f1;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18), 0 1px 2px rgba(0, 0, 0, 0.35);
   transition: transform 0.15s;
 }
 
@@ -1302,7 +1311,7 @@ textarea.input {
   align-items: center;
   gap: 4px;
   padding: 2px 7px;
-  border-radius: 999px;
+  border-radius: 2px;
   font-size: 11px;
   font-weight: 800;
   white-space: nowrap;
@@ -1310,9 +1319,10 @@ textarea.input {
   color: var(--muted);
 }
 
-.pill-accent {
-  background: var(--accent);
-  color: var(--accent-ink);
+/* Something to update: gold, like the version line's update link. */
+.pill-update {
+  background: var(--accent-2);
+  color: var(--accent-2-ink);
 }
 
 .pill-cf {
@@ -1333,30 +1343,32 @@ textarea.input {
 
 .avatar {
   flex: none;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   object-fit: cover;
-  background: var(--navy-3);
+  background: var(--surface-3);
 }
 
+/* A letter on a block: lit top edge, shaded bottom. */
 .avatar-letter {
   display: grid;
   place-items: center;
   font-family: "Lilita One", sans-serif;
-  color: #fff;
+  color: var(--text-strong);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.22), inset 0 -3px 0 rgba(0, 0, 0, 0.25);
 }
 
 .progress {
   height: 6px;
-  border-radius: 3px;
+  border-radius: 1px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(196, 236, 228, 0.1);
 }
 
 .progress-fill {
   height: 100%;
-  border-radius: 3px;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  border-radius: 1px;
+  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 55%, white));
   transition: width 0.2s ease;
 }
 
@@ -1490,7 +1502,7 @@ textarea.input {
 .banner-error {
   background: color-mix(in srgb, var(--danger) 12%, transparent);
   border-color: color-mix(in srgb, var(--danger) 40%, transparent);
-  color: #ffd5dc;
+  color: #ffd9d6;
 }
 
 .mod-list,
@@ -1513,15 +1525,15 @@ textarea.input {
   align-items: center;
   gap: 8px;
   padding: 6px 4px;
-  background: #11182f;
+  background: #0e2428;
   font-size: 12px;
 }
 
 .mod-group-name {
   font-weight: 900;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--label);
 }
 
 .mod-row {
@@ -1534,7 +1546,7 @@ textarea.input {
 }
 
 .mod-row:hover {
-  background: rgba(255, 255, 255, 0.045);
+  background: rgba(130, 225, 214, 0.05);
 }
 
 .mod-row.off .avatar,
@@ -1603,7 +1615,7 @@ textarea.input {
   justify-items: center;
   gap: 8px;
   font-weight: 800;
-  color: #fff;
+  color: var(--text-strong);
   pointer-events: none;
 }
 
@@ -1763,15 +1775,15 @@ textarea.input {
   position: relative;
   border-radius: var(--radius-lg);
   overflow: hidden;
-  border: 1px solid var(--line-2);
-  background: var(--navy-2);
+  border: 1px solid var(--trim);
+  background: var(--surface-2);
 }
 
 .pack-bg {
+  position: relative;
   height: 70px;
-  background:
-    radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.2), transparent 45%),
-    linear-gradient(135deg, var(--accent) 0%, #3a2f99 60%, #1d1850 100%);
+  border-bottom: 1px solid rgba(205, 160, 96, 0.4);
+  background: var(--surface-3);
   background-size: cover;
   background-position: center;
 }
@@ -1783,7 +1795,7 @@ textarea.input {
 }
 
 .pack-body .avatar {
-  border: 2px solid var(--navy-2);
+  border: 2px solid var(--surface-2);
 }
 
 .pack-body > .row {
@@ -1905,7 +1917,7 @@ textarea.input {
   width: 64px;
   height: 64px;
   margin-bottom: 12px;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
@@ -1998,13 +2010,13 @@ textarea.input {
 }
 
 ::-webkit-scrollbar-thumb {
-  border-radius: 5px;
+  border-radius: 2px;
   border: 3px solid transparent;
-  background: rgba(255, 255, 255, 0.16) padding-box;
+  background: rgba(205, 160, 96, 0.3) padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.28) padding-box;
+  background: rgba(205, 160, 96, 0.5) padding-box;
 }
 
 ::-webkit-scrollbar-track {
@@ -2017,5 +2029,9 @@ textarea.input {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .play-main::after {
+    display: none;
   }
 }

@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
-import { ChevronDown, FolderPlus, Gamepad2, Hourglass, Package, Settings, TriangleAlert } from "lucide-react";
+import { ChevronDown, FolderPlus, Gamepad2, Hourglass, Package, Settings } from "lucide-react";
 import { useLauncher } from "../lib/store";
 import { VANILLA, type InstanceSummary } from "../lib/types";
 import { Avatar, Spinner, useClickOutside } from "./ui";
@@ -75,7 +75,7 @@ function TargetSelect() {
                       {inst.pack ? `${inst.pack.name} ${inst.pack.version}` : "Custom instance"} · {inst.enabledModCount}/{inst.modCount} mods
                     </div>
                   </div>
-                  {update && <span className="pill pill-accent">Update</span>}
+                  {update && <span className="pill pill-update">Update</span>}
                 </button>
               );
             })}
@@ -112,7 +112,7 @@ function TargetSelect() {
 }
 
 function PlayButton() {
-  const { ready, env, target, targetInstance, session, progress, launch, setPanel } = useLauncher();
+  const { ready, env, target, targetInstance, session, launching, progress, launch, setPanel } = useLauncher();
   const busy = Object.values(progress).find(
     (p) => (p.task === `mod:${target}` || p.task === `update:${target}`) && p.stage !== "done" && p.stage !== "failed",
   );
@@ -128,10 +128,20 @@ function PlayButton() {
     if (session.phase === "playing") {
       label = "PLAYING";
       icon = <Gamepad2 size={18} />;
+    } else if (session.assist === "starting") {
+      label = "STARTING";
+      icon = <Spinner size={18} />;
+    } else if (session.assist === "updating") {
+      label = "UPDATING";
+      icon = <Spinner size={18} />;
     } else {
       label = "WAITING";
       icon = <Hourglass size={17} />;
     }
+    disabled = true;
+  } else if (launching) {
+    label = "STARTING";
+    icon = <Spinner size={18} />;
     disabled = true;
   } else if (busy) {
     label = "UPDATING";
@@ -165,16 +175,9 @@ function PlayButton() {
 }
 
 function VersionLine() {
-  const { env, target, targetInstance, session, updates, setPanel } = useLauncher();
+  const { env, targetInstance, updates, setPanel } = useLauncher();
   if (!env) return <div className="version-line">&nbsp;</div>;
   const update = targetInstance && updates.find((u) => u.instanceId === targetInstance.id);
-  if (!session && target !== VANILLA && env.processes.launcherRunning) {
-    return (
-      <div className="version-line warn" title="Hytale: Infinite can only switch modpacks while the Hytale Launcher is closed.">
-        <TriangleAlert size={13} /> Close the Hytale Launcher to play this pack
-      </div>
-    );
-  }
   return (
     <div className="version-line">
       <span>{env.game ? `Game Version: ${env.game.version ?? "unknown"}` : "Hytale is not installed"}</span>

@@ -1,0 +1,22 @@
+/* The animated emblem (640×480 frames, transparent), filling its container. */
+
+.anim-logo {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.anim-logo-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* The loop waits, loaded, under the intro until the intro ends. */
+.anim-logo-media.waiting {
+  visibility: hidden;
+}

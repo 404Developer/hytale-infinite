@@ -68,7 +68,7 @@ export const api = {
 
   getNews: (url: string) => call<T.NewsItem[]>("get_news", { url }),
   launch: (target: string, force?: boolean) => call<T.SessionView>("launch", { target, force: force ?? null }),
-  restoreOfficialLauncher: () => call<T.RestoreOutcome>("restore_official_launcher"),
+  showOfficialLauncher: () => call<null>("show_official_launcher"),
 };
 
 /** Subscribe to a backend event. Returns an unsubscribe function. */

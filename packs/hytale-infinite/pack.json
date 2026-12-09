@@ -14,8 +14,8 @@
   },
   "news": "https://raw.githubusercontent.com/404Developer/hytale-infinite/main/news/news.json",
   "branding": {
-    "accent": "#8b86ff",
-    "accentAlt": "#58d5ff"
+    "accent": "#36d6cb",
+    "accentAlt": "#f0bb5c"
   },
   "game": {
     "patchline": "release"

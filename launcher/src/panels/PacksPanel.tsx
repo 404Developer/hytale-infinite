@@ -3,6 +3,8 @@ import { Check, FileArchive, FolderCog, Hammer, Link as LinkIcon, Package, Play,
 import { api, assetUrl } from "../lib/api";
 import { useLauncher } from "../lib/store";
 import type { IndexResult, InstallOutcome, ManualDownload, PackIndexEntry, PackSourceArg } from "../lib/types";
+import { CardArt } from "../components/CardArt";
+import { hueColor } from "../components/pixelArt";
 import { Avatar, EmptyState, Modal, ProgressLine, Spinner } from "../components/ui";
 import { ReportSummary } from "./InstanceSettingsTab";
 import { ManualDownloadsDialog } from "./ManualDownloads";
@@ -156,14 +158,17 @@ export function PacksPanel({ file }: { file?: string }) {
               const upd = inst && updates.find((u) => u.instanceId === inst.id);
               const bg = assetUrl(p.background);
               const hue = [...p.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
-              const banner = bg
-                ? { backgroundImage: `url("${bg}")` }
-                : {
-                    backgroundImage: `radial-gradient(circle at 20% 30%, rgba(255,255,255,0.2), transparent 45%), linear-gradient(135deg, hsl(${hue} 70% 64%) 0%, hsl(${(hue + 35) % 360} 55% 38%) 60%, #1d1850 100%)`,
-                  };
+
               return (
                 <div key={`${ix.url}:${p.id}`} className="pack-card">
-                  <div className="pack-bg" style={banner} />
+                  {bg ? (
+                    <div className="pack-bg" style={{ backgroundImage: `url("${bg}")` }} />
+                  ) : (
+                    // No banner of its own: an island of its own, in a colour of its own.
+                    <div className="pack-bg">
+                      <CardArt kind="island" seed={hue + 1} tint={hueColor(hue)} />
+                    </div>
+                  )}
                   <div className="pack-body">
                     <div className="row gap">
                       <Avatar src={p.icon} name={p.name} size={44} />

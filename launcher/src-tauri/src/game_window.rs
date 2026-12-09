@@ -1,0 +1,232 @@
+//! While Hytale runs from Hytale: Infinite (Windows): calls its window "Hytale: Infinite", and
+//! builds our animated logo into its main menu for as long as it runs (see
+//! `infinite_core::menu_logo`).
+
+use infinite_core::menu_logo::{self, Sheet};
+
+use crate::state::AppState;
+
+/// Our logo as a sprite sheet for Hytale's menus: the airship loop at 12 frames a second. Made from
+/// `src/assets/logo/loop.webm` by `scripts/menu-logo-sheet.mjs`; change both together.
+pub const MENU_LOGO: Sheet<'static> = Sheet {
+    png: include_bytes!("../assets/menu-logo@2x.png"),
+    frame_width: 480,
+    frame_height: 360,
+    per_row: 8,
+    frames: 84,
+    fps: 12,
+};
+
+/// Put Hytale's main menu back if a session that was cut short (a crash, a power cut) left our logo
+/// on it. For when no session is going on.
+pub fn restore_menu_logo(state: &AppState) {
+    let Some(game) = state.environment().game else { return };
+    match menu_logo::restore(&game.game_dir) {
+        Ok(true) => tracing::info!("put Hytale's main menu back after an interrupted session"),
+        Ok(false) => {}
+        Err(e) => tracing::warn!("couldn't put Hytale's main menu back: {e}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::MENU_LOGO;
+
+    #[test]
+    fn the_sheet_matches_its_description() {
+        let png = MENU_LOGO.png;
+        assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
+        let width = u32::from_be_bytes(png[16..20].try_into().unwrap());
+        let height = u32::from_be_bytes(png[20..24].try_into().unwrap());
+        let rows = MENU_LOGO.frames.div_ceil(MENU_LOGO.per_row);
+        assert_eq!((width, height), (MENU_LOGO.per_row * MENU_LOGO.frame_width, rows * MENU_LOGO.frame_height));
+    }
+}
+
+#[cfg(windows)]
+pub use watch::spawn;
+
+#[cfg(windows)]
+mod watch {
+    use std::path::PathBuf;
+    use std::time::{Duration, Instant};
+
+    use infinite_core::game_window::{GameWindow, branded_title};
+    use infinite_core::launch::VANILLA_TARGET;
+    use infinite_core::settings::Settings;
+    use infinite_core::{hytale, menu_logo};
+    use tauri::{AppHandle, Manager};
+
+    use super::MENU_LOGO;
+    use crate::state::AppState;
+
+    const BRAND: &str = "Hytale: Infinite";
+
+    const TICK: Duration = Duration::from_millis(100);
+    /// While the game is starting and its window isn't there yet: often, so the window is renamed
+    /// as soon as it exists, before its own title is seen.
+    const QUICK_TICK: Duration = Duration::from_millis(15);
+    /// For how long after the game starts to look for its window that often.
+    const QUICK_FOR: Duration = Duration::from_secs(60);
+    /// How often to re-read the settings and check the game is still running.
+    const SLOW_EVERY: Duration = Duration::from_secs(1);
+
+    /// Follow the game for the launch session that started at `session`.
+    pub fn spawn(app: AppHandle, session: u64) {
+        std::thread::spawn(move || Watch::new(app, session).run());
+    }
+
+    fn due(last: &mut Option<Instant>, every: Duration) -> bool {
+        if last.is_some_and(|t| t.elapsed() < every) {
+            return false;
+        }
+        *last = Some(Instant::now());
+        true
+    }
+
+    struct Watch {
+        app: AppHandle,
+        session: u64,
+        title: String,
+        game_dir: Option<PathBuf>,
+        settings: Settings,
+        /// The game's process at the last look, and since when it has been running.
+        process: Option<(u32, Instant)>,
+        looked: bool,
+        /// Our logo is on Hytale's menu, to be put back when the game exits.
+        logo_applied: bool,
+        window: Option<GameWindow>,
+        /// The game's own title, to put back if renaming is turned off meanwhile.
+        original_title: Option<String>,
+        last_slow: Option<Instant>,
+    }
+
+    impl Watch {
+        fn new(app: AppHandle, session: u64) -> Self {
+            let state = app.state::<AppState>();
+            let pack = state
+                .active_session()
+                .map(|a| a.session.target)
+                .filter(|t| t != VANILLA_TARGET)
+                .and_then(|t| state.store.load(&t).ok())
+                .map(|i| i.name);
+            let game_dir = state.environment().game.map(|g| g.game_dir);
+            Self {
+                session,
+                title: branded_title(BRAND, pack.as_deref()),
+                // A session picked up again after a restart may have our logo in place already.
+                logo_applied: game_dir.as_deref().is_some_and(menu_logo::is_applied),
+                game_dir,
+                settings: state.settings(),
+                process: None,
+                looked: false,
+                window: None,
+                original_title: None,
+                last_slow: None,
+                app,
+            }
+        }
+
+        fn session_is_on(&self) -> bool {
+            self.app.state::<AppState>().active_session().is_some_and(|a| a.session.started_at == self.session)
+        }
+
+        fn run(mut self) {
+            while self.session_is_on() {
+                let soon = self.tick();
+                std::thread::sleep(if soon { QUICK_TICK } else { TICK });
+            }
+            self.finish();
+        }
+
+        /// One look. `true` to look again soon: the game is starting and its window isn't there yet.
+        fn tick(&mut self) -> bool {
+            let slow = due(&mut self.last_slow, SLOW_EVERY);
+            if slow {
+                self.settings = self.app.state::<AppState>().settings();
+            }
+
+            // The game's process, looked at closely until it starts: our logo must be on its menu
+            // before it reads its interface files, a few seconds in.
+            if slow || self.process.is_none() {
+                let pid = hytale::game_pid();
+                if pid != self.process.map(|(p, _)| p) {
+                    if self.process.is_some() {
+                        self.restore_logo();
+                    }
+                    self.process = pid.map(|p| (p, Instant::now()));
+                    // Running at the first look, it started before the app did (the app restarted
+                    // mid-session): too late for the logo.
+                    if pid.is_some() && self.looked {
+                        self.game_started();
+                    }
+                }
+                self.looked = true;
+            }
+
+            // The game's window, as soon as it exists (before it shows, if we're quick), and its
+            // title. The game renames it when it next handles its messages.
+            if self.window.is_some_and(|w| !w.is_alive()) {
+                self.window = None;
+                self.original_title = None;
+            }
+            if self.window.is_none()
+                && let Some((pid, _)) = self.process
+            {
+                self.window = GameWindow::of_process(pid);
+            }
+            if let Some(window) = self.window {
+                self.retitle(window);
+            }
+            self.window.is_none() && self.process.is_some_and(|(_, since)| since.elapsed() < QUICK_FOR)
+        }
+
+        fn game_started(&mut self) {
+            let Some(game_dir) = self.game_dir.as_deref().filter(|_| self.settings.show_menu_logo) else { return };
+            match menu_logo::apply(game_dir, &MENU_LOGO) {
+                Ok(true) => {
+                    self.logo_applied = true;
+                    tracing::info!("our logo is on Hytale's main menu while it runs");
+                }
+                Ok(false) => tracing::warn!("Hytale's home page isn't laid out as expected, so it keeps its own logo"),
+                Err(e) => tracing::warn!("couldn't put our logo on Hytale's main menu: {e}"),
+            }
+        }
+
+        fn restore_logo(&mut self) {
+            let Some(game_dir) = self.game_dir.as_deref().filter(|_| self.logo_applied) else { return };
+            match menu_logo::restore(game_dir) {
+                Ok(_) => self.logo_applied = false,
+                // Tried again when the session ends, and at the next start.
+                Err(e) => tracing::warn!("couldn't put Hytale's main menu back yet: {e}"),
+            }
+        }
+
+        fn retitle(&mut self, window: GameWindow) {
+            let current = window.title();
+            if self.settings.rename_game_window {
+                if current != self.title {
+                    if !current.is_empty() {
+                        self.original_title.get_or_insert(current);
+                    }
+                    window.set_title(&self.title);
+                }
+            } else if let Some(original) = self.original_title.take()
+                && current == self.title
+            {
+                window.set_title(&original);
+            }
+        }
+
+        fn finish(mut self) {
+            self.restore_logo();
+            // Hytale still open (the session ended some other way): give it its title back.
+            if let (Some(window), Some(original)) = (self.window, self.original_title.take())
+                && window.is_alive()
+                && window.title() == self.title
+            {
+                window.set_title(&original);
+            }
+        }
+    }
+}

@@ -1,5 +1,5 @@
-//! Background watcher: follows the official launcher / game processes during a launch session
-//! and restores the official launcher's settings when everything has closed.
+//! Background watcher: follows the official launcher and the game during a launch session, and
+//! puts the player's own folders back when the game has exited.
 
 use std::time::Duration;
 
@@ -9,21 +9,31 @@ use infinite_core::launch::{self, LaunchPhase, VANILLA_TARGET};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::commands::{LaunchStateEvent, SessionView};
-use crate::state::{ActiveSession, AppState};
+use crate::state::{ActiveSession, AppState, Assist};
 
 const POLL_INTERVAL: Duration = Duration::from_secs(2);
 
 /// On startup, pick up a session left by a previous run: keep watching it if Hytale is still
-/// open, otherwise restore right away.
+/// open, otherwise put things back right away.
 pub fn recover(state: &AppState) {
+    // A run that was driving the official launcher may have ended with it out of sight.
+    #[cfg(windows)]
+    if let Some(w) = infinite_core::official_launcher::LauncherWindow::find()
+        && w.is_out_of_sight()
+    {
+        w.bring_out(None);
+    }
     let Some(session) = launch::load_session(&state.paths) else { return };
     let processes = hytale::process_status();
-    if processes.launcher_running || processes.game_running {
-        let phase = if processes.game_running { LaunchPhase::Playing } else { LaunchPhase::WaitingForPlay };
-        *state.session.lock().expect("session lock") = Some(ActiveSession { session, phase });
-    } else if let Err(err) = launch::finish(&state.paths, &session) {
-        tracing::error!("could not restore the official launcher's settings: {err}");
+    if !processes.launcher_running && !processes.game_running {
+        match launch::finish(&state.paths, &session) {
+            Ok(_) => return,
+            // Watched like any session, so it's tried again shortly.
+            Err(err) => tracing::warn!("could not put the player's own folders back yet: {err}"),
+        }
     }
+    let phase = if processes.game_running { LaunchPhase::Playing } else { LaunchPhase::WaitingForPlay };
+    *state.session.lock().expect("session lock") = Some(ActiveSession { session, phase, assist: Assist::Off });
 }
 
 fn touch_last_played(state: &AppState, target: &str) {
@@ -56,8 +66,9 @@ pub fn spawn(app: AppHandle) {
                 let outcome = match launch::finish(&state.paths, &active.session) {
                     Ok(o) => Some(o),
                     Err(err) => {
-                        tracing::error!("could not restore the official launcher's settings: {err}");
-                        None
+                        // A file still in use, say: the session stays, so this is tried again.
+                        tracing::warn!("could not put the player's own folders back yet: {err}");
+                        continue;
                     }
                 };
                 {
@@ -84,11 +95,15 @@ pub fn spawn(app: AppHandle) {
             active.phase = phase;
             {
                 let mut guard = state.session.lock().expect("session lock");
-                // Only update if the session wasn't ended meanwhile (e.g. manual restore).
-                if guard.as_ref().is_some_and(|s| s.session.started_at == active.session.started_at) {
-                    *guard = Some(active.clone());
-                } else {
-                    continue;
+                // Only update if the session wasn't ended meanwhile (e.g. manual restore), and
+                // leave the assist state to the autoplay thread.
+                match guard.as_mut() {
+                    Some(cur) if cur.session.started_at == active.session.started_at => {
+                        cur.session = active.session.clone();
+                        cur.phase = phase;
+                        active.assist = cur.assist;
+                    }
+                    _ => continue,
                 }
             }
             if phase != previous_phase {

@@ -19,7 +19,7 @@ export function TitleBar() {
             toast({
               kind: "info",
               title: "Still running",
-              body: "Hytale: Infinite stays open while you play so it can switch the Hytale Launcher back afterwards.",
+              body: "Hytale: Infinite stays open while you play, to put your own mods and worlds back when you quit.",
             });
           } else {
             windowControls.close();

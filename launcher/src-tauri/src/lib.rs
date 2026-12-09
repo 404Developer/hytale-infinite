@@ -1,7 +1,10 @@
 //! Hytale: Infinite launcher (Tauri app). All logic lives in `infinite_core`; this crate wires it
 //! to the window: commands, events and the launch-session watcher.
 
+#[cfg(windows)]
+mod autoplay;
 mod commands;
+mod game_window;
 mod state;
 mod watcher;
 
@@ -28,13 +31,21 @@ pub fn run() {
             let args: Vec<String> = std::env::args().collect();
             *state.pending_open.lock().expect("pending lock") = commands::pack_file_from_args(&args);
             watcher::recover(&state);
+            let recovered = state.active_session().map(|a| a.session.started_at);
+            if recovered.is_none() {
+                game_window::restore_menu_logo(&state);
+            }
             app.manage(state);
             watcher::spawn(app.handle().clone());
+            #[cfg(windows)]
+            if let Some(session) = recovered {
+                game_window::spawn(app.handle().clone(), session);
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Closing mid-session would leave the official launcher pointed at the instance until
-            // the next start, so minimize instead and tell the UI why.
+            // Closing mid-session would leave the pack's folders standing in for the player's own
+            // until the next start, so minimize instead and tell the UI why.
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let state = window.state::<state::AppState>();
                 if state.active_session().is_some() {
@@ -77,7 +88,7 @@ pub fn run() {
             commands::build_pack_archive,
             commands::get_news,
             commands::launch,
-            commands::restore_official_launcher,
+            commands::show_official_launcher,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Hytale: Infinite");

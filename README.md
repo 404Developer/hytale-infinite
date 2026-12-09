@@ -23,15 +23,23 @@ Hytale.
 ## How it works with Hytale
 
 Hytale's EULA allows the game to be installed and signed in to **only through the official Hytale
-Launcher**. So Hytale: Infinite never downloads game files and never touches your account. When you
-press **Play**:
+Launcher**. So Hytale: Infinite never downloads game files and never touches your account. It uses
+the official launcher for you instead. When you press **Play**:
 
-1. It points the official launcher at the pack's own game data folder.
-2. It opens the official launcher, where you press **Play** (and sign in, if asked).
-3. When you quit, it points the official launcher back at your normal game data.
+1. For a modpack, the pack's mods, worlds and configs take the place of your own. Yours are moved
+   aside, never copied or deleted, and your settings and keybinds stay the same.
+2. The official launcher starts out of sight and Hytale: Infinite presses **Play** in it. If it needs
+   you, to sign in for example, it comes on screen, and Play is still pressed for you afterwards.
+3. Once the game is running the official launcher closes. When you quit, your own mods and worlds are
+   put back.
 
-That's why playing a pack takes one extra click in the official launcher. See
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the details.
+While Hytale runs from here, its window is called "Hytale: Infinite" and its main menu plays the
+animated Hytale: Infinite logo in place of Hytale's. The logo is added to your copy of the game as it
+starts and taken out again when it closes: one layout file changes and our own image is added, and
+nothing of Hytale's is shipped. Both can be turned off in **Library → Settings → Launcher**. The launcher's taskbar button shows download and launch
+progress, and a badge while Hytale runs.
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the details.
 
 ## Getting started
 

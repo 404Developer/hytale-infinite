@@ -2,7 +2,7 @@
 //!
 //! The launcher never installs or authenticates Hytale itself: the Hytale EULA (§5.1) requires
 //! that the game is installed and authenticated through the official Hytale Launcher. We only
-//! *read* the install to show its state, and point the official launcher at a `UserData` folder.
+//! *read* the install: to show its state, and to find the `UserData` folder the game is given.
 //!
 //! Layout (Windows, the same relative layout is used on other platforms):
 //! ```text
@@ -22,7 +22,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::error::{Error, Result};
-use crate::fsutil::{atomic_write, read_json};
+use crate::fsutil::read_json;
 
 pub const PATCHLINE_FILE: &str = "patchline.json";
 pub const DEFAULT_PATCHLINE: &str = "release";
@@ -102,8 +102,8 @@ fn registry_launcher_path() -> Option<PathBuf> {
     None
 }
 
-/// The official launcher's `patchline.json`, kept as a raw JSON object so that fields we don't
-/// know about survive a rewrite untouched (key order is preserved too).
+/// The official launcher's `patchline.json`: the patchline it plays and the UserData folder it
+/// gives the game. Read only: the official launcher owns this file and rewrites it on start.
 #[derive(Debug, Clone)]
 pub struct PatchlineFile {
     pub path: PathBuf,
@@ -129,36 +129,12 @@ impl PatchlineFile {
         }
     }
 
-    /// What the official launcher would create on first run.
-    pub fn new_default(data_dir: &Path) -> Self {
-        let mut data = Map::new();
-        data.insert("patchline".into(), Value::String(DEFAULT_PATCHLINE.into()));
-        Self { path: Self::path_in(data_dir), data }
-    }
-
     pub fn patchline(&self) -> &str {
         self.data.get("patchline").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(DEFAULT_PATCHLINE)
     }
 
     pub fn user_data(&self) -> Option<PathBuf> {
         self.data.get("user_data").and_then(Value::as_str).filter(|s| !s.is_empty()).map(PathBuf::from)
-    }
-
-    pub fn set_user_data(&mut self, dir: Option<&Path>) {
-        match dir {
-            Some(d) => {
-                self.data.insert("user_data".into(), Value::String(d.to_string_lossy().into_owned()));
-            }
-            None => {
-                self.data.remove("user_data");
-            }
-        }
-    }
-
-    /// Write back in the same compact style the official launcher uses.
-    pub fn write(&self) -> Result<()> {
-        let bytes = serde_json::to_vec(&Value::Object(self.data.clone()))?;
-        atomic_write(&self.path, &bytes)
     }
 }
 
@@ -249,15 +225,31 @@ pub fn process_status() -> ProcessStatus {
     sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
     let mut status = ProcessStatus::default();
     for process in sys.processes().values() {
-        let name = process.name().to_string_lossy().to_ascii_lowercase();
-        let name = name.strip_suffix(".exe").unwrap_or(&name);
-        match name {
+        match process_name(process.name()).as_str() {
             "hytale-launcher" | "hytale launcher" | "hytalelauncher" => status.launcher_running = true,
-            "hytaleclient" => status.game_running = true,
+            GAME_PROCESS => status.game_running = true,
             _ => {}
         }
     }
     status
+}
+
+/// The game client's process name, as [`process_name`] gives it.
+const GAME_PROCESS: &str = "hytaleclient";
+
+/// A process's executable name in lower case, without ".exe".
+fn process_name(name: &std::ffi::OsStr) -> String {
+    let name = name.to_string_lossy().to_ascii_lowercase();
+    name.strip_suffix(".exe").map(str::to_string).unwrap_or(name)
+}
+
+/// The game client's process id, if it is running.
+pub fn game_pid() -> Option<u32> {
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
+
+    let Ok(mut sys) = System::new() else { return None };
+    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
+    sys.processes().iter().find(|(_, p)| process_name(p.name()) == GAME_PROCESS).map(|(pid, _)| pid.as_u32())
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -306,24 +298,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn patchline_roundtrip_preserves_unknown_fields() {
+    fn reads_patchline_file() {
         let dir = tempfile::tempdir().unwrap();
         let path = PatchlineFile::path_in(dir.path());
         fs::write(&path, r#"{"patchline":"release","user_data":"C:\\Users\\X\\UserData","extra":42}"#).unwrap();
-
-        let mut pf = PatchlineFile::read(dir.path()).unwrap().unwrap();
+        let pf = PatchlineFile::read(dir.path()).unwrap().unwrap();
         assert_eq!(pf.patchline(), "release");
         assert_eq!(pf.user_data().unwrap(), PathBuf::from(r"C:\Users\X\UserData"));
 
-        pf.set_user_data(Some(Path::new(r"D:\Instances\a\UserData")));
-        pf.write().unwrap();
-        let text = fs::read_to_string(&path).unwrap();
-        assert_eq!(text, r#"{"patchline":"release","user_data":"D:\\Instances\\a\\UserData","extra":42}"#);
-
-        pf.set_user_data(None);
-        pf.write().unwrap();
-        let text = fs::read_to_string(&path).unwrap();
-        assert_eq!(text, r#"{"patchline":"release","extra":42}"#);
+        fs::write(&path, r#"{"patchline":""}"#).unwrap();
+        let pf = PatchlineFile::read(dir.path()).unwrap().unwrap();
+        assert_eq!(pf.patchline(), DEFAULT_PATCHLINE);
+        assert_eq!(pf.user_data(), None);
     }
 
     #[test]

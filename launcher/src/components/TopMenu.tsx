@@ -35,7 +35,7 @@ export function TopMenu() {
           )}
           <MenuItem icon={<Package size={16} />} onClick={() => go({ kind: "packs" })}>
             Browse modpacks
-            {updates.length > 0 && <span className="pill pill-accent">{updates.length} update{updates.length > 1 ? "s" : ""}</span>}
+            {updates.length > 0 && <span className="pill pill-update">{updates.length} update{updates.length > 1 ? "s" : ""}</span>}
           </MenuItem>
           <MenuItem icon={<FolderPlus size={16} />} onClick={() => go({ kind: "newInstance" })}>
             New instance

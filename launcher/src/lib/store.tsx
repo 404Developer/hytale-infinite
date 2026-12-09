@@ -38,6 +38,8 @@ interface LauncherCtx {
   target: string;
   targetInstance: T.InstanceSummary | null;
   session: T.SessionView | null;
+  /** PLAY was pressed and the launch command hasn't answered yet. */
+  launching: boolean;
   progress: Record<string, T.ProgressUpdate>;
   cfStatus: T.CfStatus | null;
   updates: T.PackUpdate[];
@@ -82,6 +84,7 @@ export function LauncherProvider({ children }: { children: ReactNode }) {
   const [panel, setPanel] = useState<Panel>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [launchProblem, setLaunchProblem] = useState<LaunchProblem | null>(null);
+  const [launching, setLaunching] = useState(false);
   const toastId = useRef(1);
   const instancesRef = useRef<T.InstanceSummary[]>([]);
   instancesRef.current = instances;
@@ -149,16 +152,19 @@ export function LauncherProvider({ children }: { children: ReactNode }) {
 
   const launch = useCallback(
     async (force?: boolean) => {
+      setLaunching(true);
       try {
         const s = await api.launch(target, force);
         setSession(s);
       } catch (e) {
         const err = toCmdError(e);
-        if (["officialLauncherRunning", "missingMods", "gameNotInstalled", "officialLauncherNotFound"].includes(err.code)) {
+        if (["missingMods", "gameNotInstalled", "officialLauncherNotFound"].includes(err.code)) {
           setLaunchProblem({ target, error: err });
         } else {
           toast({ kind: "error", title: "Couldn't start Hytale", body: err.message });
         }
+      } finally {
+        setLaunching(false);
       }
     },
     [target, toast],
@@ -202,10 +208,12 @@ export function LauncherProvider({ children }: { children: ReactNode }) {
         if (!ev.session) {
           refreshInstances();
           refreshEnv();
-          if (ev.restored === "restored") {
-            toast({ kind: "success", title: "Welcome back!", body: "The Hytale Launcher has been switched back to your normal game data." });
-          } else if (ev.restored === "left-alone") {
-            toast({ kind: "info", title: "Session ended", body: "The Hytale Launcher's data folder was changed while you played, so it was left as is." });
+          if (ev.restored === "left-alone") {
+            toast({
+              kind: "info",
+              title: "Some of your folders are still parked",
+              body: 'New Mods or Saves folders appeared in your game data while you played, so your own are waiting in "Parked by Hytale Infinite" there.',
+            });
           }
         }
       }),
@@ -231,7 +239,7 @@ export function LauncherProvider({ children }: { children: ReactNode }) {
         toast({
           kind: "info",
           title: "Still running",
-          body: "Hytale: Infinite stays open while you play so it can switch the Hytale Launcher back afterwards.",
+          body: "Hytale: Infinite stays open while you play, to put your own mods and worlds back when you quit.",
         }),
       ),
     ];
@@ -263,6 +271,7 @@ export function LauncherProvider({ children }: { children: ReactNode }) {
     root.style.setProperty("--accent", accent);
     root.style.setProperty("--accent-2", accentAlt);
     root.style.setProperty("--accent-ink", inkFor(accent));
+    root.style.setProperty("--accent-2-ink", inkFor(accentAlt));
     root.style.setProperty("--accent-hover", shade(accent, 0.12));
     root.style.setProperty("--accent-press", shade(accent, -0.12));
   }, [accent, accentAlt]);
@@ -276,6 +285,7 @@ export function LauncherProvider({ children }: { children: ReactNode }) {
     target,
     targetInstance,
     session,
+    launching,
     progress,
     cfStatus,
     updates,

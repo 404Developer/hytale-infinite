@@ -6,12 +6,11 @@
 
 export const BRAND = {
   name: "Hytale: Infinite",
-  logoWord: "INFINITE",
-  tagline: "A modpack for Hytale",
   disclaimer: "Unofficial launcher · Not affiliated with Hypixel Studios",
-  /** Default accent colours (packs can override them with branding.accent / accentAlt). */
-  accent: "#8b86ff",
-  accentAlt: "#58d5ff",
+  /** Default accent colours, from the emblem: its cyan glow and its brass (packs can override
+   * them with branding.accent / accentAlt). */
+  accent: "#36d6cb",
+  accentAlt: "#f0bb5c",
   /** Community links shown when vanilla Hytale is selected. Set these to your own. */
   discordUrl: null as string | null,
   websiteUrl: null as string | null,

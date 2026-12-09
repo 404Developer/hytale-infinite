@@ -1,6 +1,8 @@
 // Mirrors the serde types in crates/infinite-core and launcher/src-tauri/src/commands.rs.
 
 export type LaunchPhase = "waiting-for-play" | "playing" | "finished";
+/** What Hytale: Infinite is doing with the official launcher during a session. */
+export type Assist = "off" | "starting" | "updating" | "sign-in" | "needs-you";
 export type RestoreOutcome = "nothing-to-restore" | "restored" | "left-alone";
 export type AfterLaunch = "keep-open" | "minimize";
 
@@ -22,6 +24,7 @@ export interface SessionView {
   phase: LaunchPhase;
   startedAt: number;
   switchedUserData: boolean;
+  assist: Assist;
 }
 
 export interface LaunchStateEvent {
@@ -54,7 +57,6 @@ export interface AppInfo {
 export interface Settings {
   hytaleDataDir: string | null;
   officialLauncherPath: string | null;
-  vanillaUserDataDir: string | null;
   curseforgeApiKey: string | null;
   packIndexes: string[];
   newsFeed: string | null;
@@ -62,6 +64,8 @@ export interface Settings {
   afterLaunch: AfterLaunch;
   maxConcurrentDownloads: number;
   includePrereleaseFiles: boolean;
+  renameGameWindow: boolean;
+  showMenuLogo: boolean;
 }
 
 export type ModSource =

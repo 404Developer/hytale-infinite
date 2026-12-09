@@ -1,9 +1,10 @@
-// Procedural animated background: a twilight sky over floating voxel islands.
-// Original art (no game assets). Accent colours tint the aurora and the infinity sign.
+// Procedural animated background: a teal night over floating voxel islands.
+// Original art (no game assets), in the Hytale: Infinite emblem's colours: deep teal, slate, copper
+// and brass. The accent colour lights the aurora and the infinity sign, as the emblem's cyan glow.
 
 type RNG = () => number;
 
-function rng(seed: number): RNG {
+export function rng(seed: number): RNG {
   let s = seed | 0;
   return () => {
     s = (s + 0x6d2b79f5) | 0;
@@ -13,9 +14,9 @@ function rng(seed: number): RNG {
   };
 }
 
-function hexToRgb(hex: string): [number, number, number] {
+export function hexToRgb(hex: string): [number, number, number] {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex);
-  const n = m ? parseInt(m[1], 16) : 0x8b86ff;
+  const n = m ? parseInt(m[1], 16) : 0x36d6cb;
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
@@ -70,19 +71,24 @@ interface IslandSprite {
   waterfall?: { x: number; y: number; w: number };
 }
 
-const PAL = {
-  grass: ["#43d39a", "#3cc38d", "#4ee0a6"],
+/** The islands' colours, shared with the card art (pixelArt.ts). */
+export const PAL = {
+  grass: ["#47cf90", "#3dbd83", "#56dc9c"],
   grassDark: "#2b9a72",
   dirt: ["#7a5445", "#6d4a3d", "#83604f"],
-  stone: ["#4a4370", "#423b66", "#3b355c", "#514a7a"],
-  stoneDeep: ["#2f2a4f", "#2a2547", "#342e57"],
+  stone: ["#46595c", "#3f5255", "#384a4d", "#4e6467"],
+  stoneDeep: ["#283a3d", "#233437", "#2d4043"],
   wood: "#6e4a33",
   woodDark: "#553825",
   leaves: ["#2fa877", "#38bb86", "#279268", "#46c994"],
   wall: "#d7b48d",
   wallShade: "#b8916b",
-  roof: ["#8c4a6e", "#7a3f60", "#9a5579"],
+  roof: ["#a8622c", "#934f24", "#bb7636"],
   vine: "#2f8f6a",
+  brass: "#c4924d",
+  brassLit: "#efd39b",
+  brassDark: "#6c4720",
+  crystal: "#8ff7ee",
 };
 
 function mixHex(hex: string, toward: [number, number, number], t: number): string {
@@ -162,7 +168,7 @@ function buildIsland(spec: IslandSpec, haze: [number, number, number]): IslandSp
     if (j >= depthAt[i]) continue;
     const cx = x0 + i * B + B / 2;
     const cy = y0 + j * B + B / 2;
-    g.fillStyle = "#9ff6ff";
+    g.fillStyle = PAL.crystal;
     g.beginPath();
     g.moveTo(cx, cy - B * 0.45);
     g.lineTo(cx + B * 0.28, cy);
@@ -249,7 +255,7 @@ export interface Scene {
 export function createScene(accent: string, accentAlt: string): Scene {
   const A = hexToRgb(accent);
   const A2 = hexToRgb(accentAlt);
-  const haze: [number, number, number] = [58, 48, 112];
+  const haze: [number, number, number] = [20, 64, 72];
   let W = 1024;
   let H = 640;
   let sky: HTMLCanvasElement | null = null;
@@ -259,15 +265,22 @@ export function createScene(accent: string, accentAlt: string): Scene {
   let stars: Star[] = [];
   let motes: Mote[] = [];
   let clouds: Cloud[] = [];
-  const warmGlow = glowSprite([255, 200, 110]);
-  const coolGlow = glowSprite([150, 240, 255]);
-  const accentGlow = glowSprite(A2);
-  const whiteGlow = glowSprite([235, 230, 255]);
+  const warmGlow = glowSprite([255, 196, 104]);
+  const coolGlow = glowSprite([120, 240, 228]);
+  const accentGlow = glowSprite(A);
+  const brassGlow = glowSprite(A2);
+  const whiteGlow = glowSprite([228, 255, 246]);
+  // The aurora's second curtain: the accent leaning green, as auroras do.
+  const auroraGreen: [number, number, number] = [
+    Math.round(A[0] * 0.55 + 90 * 0.45),
+    Math.round(A[1] * 0.55 + 232 * 0.45),
+    Math.round(A[2] * 0.55 + 160 * 0.45),
+  ];
   const cloudSprite = (() => {
     const [c, g] = canvas(256, 96);
     const grad = g.createRadialGradient(128, 48, 4, 128, 48, 120);
-    grad.addColorStop(0, "rgba(190,175,255,0.55)");
-    grad.addColorStop(1, "rgba(190,175,255,0)");
+    grad.addColorStop(0, "rgba(140,212,204,0.42)");
+    grad.addColorStop(1, "rgba(140,212,204,0)");
     g.fillStyle = grad;
     g.scale(1, 0.4);
     g.beginPath();
@@ -279,33 +292,33 @@ export function createScene(accent: string, accentAlt: string): Scene {
   function buildSky() {
     const [c, g] = canvas(W, H);
     const grad = g.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, "#060a22");
-    grad.addColorStop(0.35, "#161447");
-    grad.addColorStop(0.62, "#2c2370");
-    grad.addColorStop(0.82, "#46358f");
-    grad.addColorStop(1, "#5d469f");
+    grad.addColorStop(0, "#01070b");
+    grad.addColorStop(0.35, "#041c25");
+    grad.addColorStop(0.62, "#08343e");
+    grad.addColorStop(0.82, "#104c53");
+    grad.addColorStop(1, "#1a6766");
     g.fillStyle = grad;
     g.fillRect(0, 0, W, H);
-    // Warm horizon glow behind the hero island.
+    // A glow on the horizon behind the hero island.
     const warm = g.createRadialGradient(W * 0.78, H * 0.78, 10, W * 0.78, H * 0.78, W * 0.55);
-    warm.addColorStop(0, "rgba(255,150,120,0.35)");
-    warm.addColorStop(0.5, "rgba(200,110,170,0.12)");
-    warm.addColorStop(1, "rgba(200,110,170,0)");
+    warm.addColorStop(0, "rgba(70,200,186,0.24)");
+    warm.addColorStop(0.5, "rgba(30,130,132,0.09)");
+    warm.addColorStop(1, "rgba(30,130,132,0)");
     g.fillStyle = warm;
     g.fillRect(0, 0, W, H);
     // Moon.
     const mx = W * 0.86;
     const my = H * 0.24;
     const halo = g.createRadialGradient(mx, my, 10, mx, my, 120);
-    halo.addColorStop(0, "rgba(240,230,255,0.35)");
-    halo.addColorStop(1, "rgba(240,230,255,0)");
+    halo.addColorStop(0, "rgba(220,255,244,0.3)");
+    halo.addColorStop(1, "rgba(220,255,244,0)");
     g.fillStyle = halo;
     g.fillRect(mx - 130, my - 130, 260, 260);
-    g.fillStyle = "#efe8ff";
+    g.fillStyle = "#e6f7ef";
     g.beginPath();
     g.arc(mx, my, 30, 0, Math.PI * 2);
     g.fill();
-    g.fillStyle = "rgba(160,150,210,0.35)";
+    g.fillStyle = "rgba(118,168,158,0.38)";
     for (const [dx, dy, rr] of [[-9, -6, 6], [8, 7, 4], [4, -12, 3], [-4, 12, 3]]) {
       g.beginPath();
       g.arc(mx + dx, my + dy, rr, 0, Math.PI * 2);
@@ -318,9 +331,9 @@ export function createScene(accent: string, accentAlt: string): Scene {
     const [c, g] = canvas(W, H);
     const r = rng(7);
     const layers = [
-      { base: H * 0.7, amp: 70, col: "#3b2f78", rim: "rgba(190,170,255,0.25)", step: 14 },
-      { base: H * 0.78, amp: 60, col: "#2a2160", rim: "rgba(170,150,255,0.2)", step: 18 },
-      { base: H * 0.86, amp: 46, col: "#1b1645", rim: "rgba(150,130,240,0.18)", step: 22 },
+      { base: H * 0.7, amp: 70, col: "#0d3a42", rim: "rgba(120,235,222,0.2)", step: 14 },
+      { base: H * 0.78, amp: 60, col: "#0a2d35", rim: "rgba(110,220,210,0.16)", step: 18 },
+      { base: H * 0.86, amp: 46, col: "#072229", rim: "rgba(100,205,198,0.14)", step: 22 },
     ];
     for (const L of layers) {
       const p1 = r() * 10;
@@ -348,12 +361,12 @@ export function createScene(accent: string, accentAlt: string): Scene {
       const right = Math.max(0, (x - W * 0.82) / (W * 0.18));
       const h = 26 + left * 70 + right * 30 + Math.round(r() * 2) * 8;
       const y = Math.round((H - h) / 8) * 8;
-      g.fillStyle = "#0b0b22";
+      g.fillStyle = "#04151a";
       g.fillRect(x, y, step, H - y);
-      g.fillStyle = "#1a1a3f";
+      g.fillStyle = "#0f3036";
       g.fillRect(x, y, step, 3);
       if (r() < 0.35) {
-        g.fillStyle = "#14143a";
+        g.fillStyle = "#0a252b";
         const bw = 4 + Math.floor(r() * 3) * 2;
         g.fillRect(x + 4, y - bw, 3, bw);
         g.fillRect(x + 9, y - bw * 0.6, 3, bw * 0.6);
@@ -416,8 +429,8 @@ export function createScene(accent: string, accentAlt: string): Scene {
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     const bands = [
-      { base: H * 0.2, amp: 22, color: A, alpha: 0.2, speed: 0.22, freq: 0.0055, off: 0 },
-      { base: H * 0.27, amp: 30, color: A2, alpha: 0.16, speed: -0.16, freq: 0.0042, off: 2 },
+      { base: H * 0.2, amp: 22, color: A, alpha: 0.27, speed: 0.22, freq: 0.0055, off: 0 },
+      { base: H * 0.27, amp: 30, color: auroraGreen, alpha: 0.2, speed: -0.16, freq: 0.0042, off: 2 },
     ];
     for (const b of bands) {
       ctx.beginPath();
@@ -457,7 +470,9 @@ export function createScene(accent: string, accentAlt: string): Scene {
       const tw = 0.35 + 0.35 * Math.sin(t * 2 + i * 1.7);
       const size = 7 + 5 * tw;
       ctx.globalAlpha = 0.18 + tw * 0.25;
-      ctx.drawImage(i % 3 === 0 ? whiteGlow : accentGlow, x - size / 2, y - size / 2, size, size);
+      // Mostly the accent's glow, with white sparks and the odd brass one, as in the emblem.
+      const glow = i % 3 === 0 ? whiteGlow : i % 7 === 1 ? brassGlow : accentGlow;
+      ctx.drawImage(glow, x - size / 2, y - size / 2, size, size);
     }
     ctx.restore();
   }
@@ -471,7 +486,7 @@ export function createScene(accent: string, accentAlt: string): Scene {
     // Stars.
     for (const s of stars) {
       const a = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * s.s + s.p));
-      ctx.fillStyle = `rgba(235,235,255,${a * 0.8})`;
+      ctx.fillStyle = `rgba(225,250,242,${a * 0.8})`;
       ctx.fillRect(s.x, s.y, s.r * 1.6, s.r * 1.6);
     }
     drawAurora(ctx, t);
@@ -515,12 +530,12 @@ export function createScene(accent: string, accentAlt: string): Scene {
         const y0 = iy + wf.y;
         const len = H - y0;
         const grad = ctx.createLinearGradient(0, y0, 0, H);
-        grad.addColorStop(0, "rgba(150,235,255,0.85)");
-        grad.addColorStop(0.6, "rgba(130,210,255,0.45)");
-        grad.addColorStop(1, "rgba(130,210,255,0.1)");
+        grad.addColorStop(0, "rgba(140,240,232,0.85)");
+        grad.addColorStop(0.6, "rgba(110,214,214,0.45)");
+        grad.addColorStop(1, "rgba(110,214,214,0.1)");
         ctx.fillStyle = grad;
         ctx.fillRect(x, y0, wf.w, len);
-        ctx.fillStyle = "rgba(235,252,255,0.65)";
+        ctx.fillStyle = "rgba(230,255,250,0.65)";
         for (let k = 0; k < 9; k++) {
           const yy = y0 + ((t * 140 + k * 61) % len);
           ctx.fillRect(x + (k % 3) * (wf.w / 3), yy, Math.max(1.5, wf.w / 6), 14 + (k % 4) * 6);

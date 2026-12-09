@@ -1,15 +1,17 @@
 //! Launching Hytale through the official Hytale Launcher.
 //!
-//! The Hytale EULA requires the game to be installed and authenticated via the official launcher,
+//! The Hytale EULA requires the game to be installed and signed in to via the official launcher,
 //! so we never start the client ourselves and never touch account data. Instead:
 //!
-//! 1. Point the official launcher's user data folder (`user_data` in `patchline.json`, the same
-//!    setting players can change in its settings) at the selected instance's `UserData`.
-//! 2. Start the official launcher. The player presses PLAY there; it signs in and starts the game
-//!    with the instance's mods, worlds and configs.
-//! 3. When the official launcher and the game have both exited, put `user_data` back.
+//! 1. For a modpack, link the instance's `Mods`, `Saves` and `Configs` into the game's UserData
+//!    folder, with the player's own parked meanwhile (see [`crate::pack_folders`]).
+//! 2. Have the official launcher start the game. On Windows it starts out of sight and its PLAY
+//!    button is pressed for the player (see [`crate::official_launcher`]); elsewhere the player
+//!    presses PLAY there. It signs in and starts the game as it always does.
+//! 3. When the game has exited, put the player's own folders back.
 //!
-//! The session is persisted, so a crash or reboot mid-session is repaired on the next start.
+//! The session is saved before anything changes, so a crash or reboot mid-session is repaired on
+//! the next start.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -18,15 +20,15 @@ use std::process::Command;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, IoContext, Result};
-use crate::fsutil::{is_within, now_unix, read_json, same_path, write_json_pretty};
-use crate::hytale::{HytaleEnvironment, PatchlineFile, ProcessStatus};
+use crate::fsutil::{is_within, now_unix, read_json, write_json_pretty};
+use crate::hytale::{HytaleEnvironment, ProcessStatus};
+use crate::pack_folders::{self, Unlinked};
 use crate::paths::AppPaths;
-use crate::settings::Settings;
 
 pub const VANILLA_TARGET: &str = "vanilla";
 
-/// Consecutive "nothing running" polls required before a session counts as finished.
-/// Guards against the official launcher briefly disappearing while it restarts to self-update.
+/// Consecutive idle polls required before a session counts as finished. Guards against the
+/// official launcher briefly disappearing while it restarts to update itself.
 pub const IDLE_POLLS_TO_FINISH: u32 = 3;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -34,11 +36,9 @@ pub const IDLE_POLLS_TO_FINISH: u32 = 3;
 pub struct LaunchSession {
     /// `vanilla` or an instance id.
     pub target: String,
-    pub patchline_file: PathBuf,
-    /// `user_data` before we changed it (`None` if the key was absent).
-    pub original_user_data: Option<String>,
-    /// What we set; `None` if no change was needed.
-    pub applied_user_data: Option<String>,
+    /// The game's UserData folder the instance's folders are linked into; `None` for vanilla.
+    #[serde(default)]
+    pub linked_into: Option<PathBuf>,
     pub started_at: u64,
     #[serde(default)]
     pub saw_launcher: bool,
@@ -53,46 +53,43 @@ pub struct LaunchSession {
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum LaunchPhase {
-    /// The official launcher is open; waiting for the player to press PLAY.
+    /// On the way to PLAY in the official launcher.
     WaitingForPlay,
     /// The game is running.
     Playing,
-    /// Everything has exited; time to restore.
+    /// The game has come and gone (or the official launcher was closed without it): time to
+    /// put things back.
     Finished,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum RestoreOutcome {
-    /// We hadn't changed anything.
+    /// Nothing had been changed.
     NothingToRestore,
-    /// `user_data` was put back.
+    /// The player's own folders are back.
     Restored,
-    /// Someone else changed `user_data` meanwhile, so we left it alone.
+    /// Something took the place of the player's folders meanwhile, so some of them stay parked.
     LeftAlone,
 }
 
-/// The UserData folder for the unmodded game.
-pub fn vanilla_user_data_dir(
-    env: &HytaleEnvironment,
-    settings: &Settings,
-    paths: &AppPaths,
-    session: Option<&LaunchSession>,
-) -> PathBuf {
-    if let Some(dir) = &settings.vanilla_user_data_dir {
-        return dir.clone();
-    }
-    if let Some(orig) = session.and_then(|s| s.original_user_data.as_ref())
-        && !is_within(Path::new(orig), &paths.instances())
-    {
-        return PathBuf::from(orig);
-    }
-    if let Some(current) = &env.configured_user_data_dir
-        && !is_within(current, &paths.instances())
-    {
-        return current.clone();
-    }
-    env.default_user_data_dir.clone()
+/// How to open the official launcher.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenMode {
+    /// On screen, for the player to press PLAY.
+    Visible,
+    /// Out of sight, for us to press PLAY (Windows only; elsewhere the same as `Visible`).
+    Hidden,
+}
+
+/// The UserData folder the official launcher gives the game: the one it last recorded in
+/// `patchline.json`, or its default.
+pub fn game_user_data_dir(env: &HytaleEnvironment, paths: &AppPaths) -> PathBuf {
+    env.configured_user_data_dir
+        .clone()
+        // Earlier versions of Hytale: Infinite pointed this at an instance; that's never the game's.
+        .filter(|dir| !is_within(dir, &paths.instances()))
+        .unwrap_or_else(|| env.default_user_data_dir.clone())
 }
 
 pub fn load_session(paths: &AppPaths) -> Option<LaunchSession> {
@@ -114,8 +111,16 @@ pub fn save_session(paths: &AppPaths, session: &LaunchSession) -> Result<()> {
     write_json_pretty(&paths.launch_session_file(), session)
 }
 
-/// Prepare the official launcher for `target` and start it.
-pub fn start(paths: &AppPaths, env: &HytaleEnvironment, target: &str, user_data_dir: &Path) -> Result<LaunchSession> {
+/// Get the game's folders ready for `target` and start the official launcher (unless it's
+/// running and `mode` is `Hidden`: then the caller drives the open one). `instance_user_data` is
+/// the instance's UserData folder, `None` for the unmodded game.
+pub fn start(
+    paths: &AppPaths,
+    env: &HytaleEnvironment,
+    target: &str,
+    instance_user_data: Option<&Path>,
+    mode: OpenMode,
+) -> Result<LaunchSession> {
     if env.processes.game_running {
         return Err(Error::GameRunning);
     }
@@ -126,53 +131,48 @@ pub fn start(paths: &AppPaths, env: &HytaleEnvironment, target: &str, user_data_
     if !env.data_dir_exists {
         return Err(Error::HytaleNotFound(env.data_dir.clone()));
     }
-    fs::create_dir_all(user_data_dir).at(user_data_dir)?;
 
-    let mut patchline =
-        PatchlineFile::read(&env.data_dir)?.unwrap_or_else(|| PatchlineFile::new_default(&env.data_dir));
-    let original = patchline.user_data();
-    let already_pointing_there = match &original {
-        Some(o) => same_path(o, user_data_dir),
-        None => same_path(user_data_dir, &env.default_user_data_dir),
-    };
-
-    let mut session = LaunchSession {
+    let user_data = game_user_data_dir(env, paths);
+    let session = LaunchSession {
         target: target.to_string(),
-        patchline_file: patchline.path.clone(),
-        original_user_data: original.as_ref().map(|p| p.to_string_lossy().into_owned()),
-        applied_user_data: None,
+        linked_into: instance_user_data.map(|_| user_data.clone()),
         started_at: now_unix(),
         saw_launcher: env.processes.launcher_running,
         saw_game: false,
         game_started_at: None,
         idle_polls: 0,
     };
-
-    if !already_pointing_there {
-        // The official launcher reads patchline.json at startup and may rewrite it on exit, so it
-        // must not be running while we switch folders.
-        if env.processes.launcher_running {
-            return Err(Error::OfficialLauncherRunning);
-        }
-        if patchline.path.is_file() {
-            let backup = paths.patchline_backup_file();
-            fs::create_dir_all(paths.state()).at(paths.state())?;
-            fs::copy(&patchline.path, &backup).at(&backup)?;
-        }
-        patchline.set_user_data(Some(user_data_dir));
-        patchline.write()?;
-        session.applied_user_data = Some(user_data_dir.to_string_lossy().into_owned());
-    }
+    // Saved before anything changes, so a crash part-way is undone on the next start.
     save_session(paths, &session)?;
+    let prepared = match instance_user_data {
+        Some(instance) => pack_folders::link(&user_data, instance, &paths.instances()),
+        // The unmodded game gets the player's own folders, whatever an earlier session left.
+        None => match pack_folders::unlink(&user_data, &paths.instances()) {
+            Ok(Unlinked::Stuck(stuck)) => Err(pack_folders::stuck_error(&user_data, &stuck)),
+            other => other.map(|_| ()),
+        },
+    };
+    if let Err(err) = prepared {
+        let _ = finish(paths, &session);
+        return Err(err);
+    }
 
-    if let Err(err) = spawn_official_launcher(&launcher) {
+    // Starting it again while it runs brings its window to the front, which only helps when the
+    // player is meant to see it.
+    let spawn = !env.processes.launcher_running || mode == OpenMode::Visible;
+    if spawn && let Err(err) = spawn_official_launcher(&launcher, mode) {
         let _ = finish(paths, &session);
         return Err(err);
     }
     Ok(session)
 }
 
-fn spawn_official_launcher(path: &Path) -> Result<()> {
+fn spawn_official_launcher(path: &Path, mode: OpenMode) -> Result<()> {
+    #[cfg(windows)]
+    if mode == OpenMode::Hidden {
+        return crate::official_launcher::spawn_hidden(path);
+    }
+    let _ = mode;
     #[cfg(target_os = "macos")]
     let mut cmd = {
         let mut c = Command::new("open");
@@ -202,37 +202,37 @@ pub fn poll(session: &mut LaunchSession, processes: ProcessStatus) -> (LaunchPha
     let phase = if processes.game_running {
         session.idle_polls = 0;
         LaunchPhase::Playing
-    } else if processes.launcher_running {
+    } else if processes.launcher_running && !session.saw_game {
         session.idle_polls = 0;
         LaunchPhase::WaitingForPlay
     } else {
-        // Give the official launcher time to appear after we spawn it.
+        // The game has come and gone (the official launcher may stay open), or nothing runs at
+        // all. Give the official launcher time to appear after we start it.
         let grace_over = now_unix().saturating_sub(session.started_at) >= 20;
         if session.saw_launcher || session.saw_game || grace_over {
             session.idle_polls += 1;
         }
-        if session.idle_polls >= IDLE_POLLS_TO_FINISH { LaunchPhase::Finished } else { LaunchPhase::WaitingForPlay }
+        if session.idle_polls >= IDLE_POLLS_TO_FINISH {
+            LaunchPhase::Finished
+        } else if session.saw_game {
+            LaunchPhase::Playing
+        } else {
+            LaunchPhase::WaitingForPlay
+        }
     };
     let changed = *session != before;
     (phase, changed)
 }
 
-/// Undo our `user_data` change (if it's still ours) and clear the session.
+/// Put the player's own folders back (if this session changed them) and clear the session. If
+/// that fails the session stays saved, so it can be tried again.
 pub fn finish(paths: &AppPaths, session: &LaunchSession) -> Result<RestoreOutcome> {
-    let outcome = match &session.applied_user_data {
+    let outcome = match &session.linked_into {
         None => RestoreOutcome::NothingToRestore,
-        Some(applied) => match PatchlineFile::read_at(&session.patchline_file)? {
-            None => RestoreOutcome::NothingToRestore,
-            Some(mut pf) => {
-                let still_ours = pf.user_data().is_some_and(|cur| same_path(&cur, Path::new(applied)));
-                if still_ours {
-                    pf.set_user_data(session.original_user_data.as_deref().map(Path::new));
-                    pf.write()?;
-                    RestoreOutcome::Restored
-                } else {
-                    RestoreOutcome::LeftAlone
-                }
-            }
+        Some(user_data) => match pack_folders::unlink(user_data, &paths.instances())? {
+            Unlinked::Nothing => RestoreOutcome::NothingToRestore,
+            Unlinked::Restored => RestoreOutcome::Restored,
+            Unlinked::Stuck(_) => RestoreOutcome::LeftAlone,
         },
     };
     let file = paths.launch_session_file();
@@ -242,100 +242,112 @@ pub fn finish(paths: &AppPaths, session: &LaunchSession) -> Result<RestoreOutcom
     Ok(outcome)
 }
 
-/// On startup: finish a session left over from a crash, if nothing is running any more.
-pub fn recover_stale_session(paths: &AppPaths, processes: ProcessStatus) -> Result<Option<RestoreOutcome>> {
-    match load_session(paths) {
-        Some(session) if !processes.launcher_running && !processes.game_running => Ok(Some(finish(paths, &session)?)),
-        _ => Ok(None),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn env_for(data_dir: &Path) -> HytaleEnvironment {
-        HytaleEnvironment {
-            data_dir: data_dir.to_path_buf(),
+    struct Fixture {
+        tmp: tempfile::TempDir,
+        paths: AppPaths,
+        env: HytaleEnvironment,
+    }
+
+    /// A Hytale folder with the player's own mods, and an official launcher that is already
+    /// running (so nothing gets started).
+    fn fixture() -> Fixture {
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = AppPaths::new(tmp.path().join("app"));
+        paths.ensure().unwrap();
+        let data_dir = tmp.path().join("Hytale");
+        fs::create_dir_all(data_dir.join("UserData/Mods")).unwrap();
+        fs::write(data_dir.join("UserData/Mods/mine.jar"), b"mine").unwrap();
+        let launcher = tmp.path().join("hytale-launcher.exe");
+        fs::write(&launcher, b"").unwrap();
+        let env = HytaleEnvironment {
+            data_dir: data_dir.clone(),
             data_dir_exists: true,
-            launcher_path: None,
+            launcher_path: Some(launcher),
             patchline: "release".into(),
             configured_user_data_dir: None,
             default_user_data_dir: data_dir.join("UserData"),
             game: None,
             installed_patchlines: vec![],
-            processes: ProcessStatus::default(),
-        }
-    }
-
-    #[test]
-    fn finish_restores_only_our_change() {
-        let tmp = tempfile::tempdir().unwrap();
-        let paths = AppPaths::new(tmp.path().join("app"));
-        paths.ensure().unwrap();
-        let hytale = tmp.path().join("Hytale");
-        fs::create_dir_all(&hytale).unwrap();
-        let pl = PatchlineFile::path_in(&hytale);
-        fs::write(&pl, r#"{"patchline":"release","user_data":"C:\\Original\\UserData"}"#).unwrap();
-
-        let session = LaunchSession {
-            target: "x".into(),
-            patchline_file: pl.clone(),
-            original_user_data: Some(r"C:\Original\UserData".into()),
-            applied_user_data: Some(r"C:\Instances\x\UserData".into()),
-            started_at: 0,
-            saw_launcher: true,
-            saw_game: true,
-            game_started_at: None,
-            idle_polls: 0,
+            processes: ProcessStatus { launcher_running: true, game_running: false },
         };
+        Fixture { tmp, paths, env }
+    }
 
-        // Simulate our switch, then restore.
-        let mut pf = PatchlineFile::read(&hytale).unwrap().unwrap();
-        pf.set_user_data(Some(Path::new(r"C:\Instances\x\UserData")));
-        pf.write().unwrap();
-        save_session(&paths, &session).unwrap();
-        assert_eq!(finish(&paths, &session).unwrap(), RestoreOutcome::Restored);
-        assert_eq!(fs::read_to_string(&pl).unwrap(), r#"{"patchline":"release","user_data":"C:\\Original\\UserData"}"#);
-        assert!(load_session(&paths).is_none());
-
-        // If the player pointed it somewhere else meanwhile, leave it.
-        fs::write(&pl, r#"{"patchline":"release","user_data":"D:\\Elsewhere"}"#).unwrap();
-        assert_eq!(finish(&paths, &session).unwrap(), RestoreOutcome::LeftAlone);
-        assert!(fs::read_to_string(&pl).unwrap().contains("Elsewhere"));
+    fn instance(f: &Fixture) -> PathBuf {
+        let dir = f.paths.instances().join("pack/UserData");
+        fs::create_dir_all(dir.join("Mods")).unwrap();
+        fs::write(dir.join("Mods/pack.jar"), b"pack").unwrap();
+        dir
     }
 
     #[test]
-    fn start_refuses_when_launcher_running_and_switch_needed() {
-        let tmp = tempfile::tempdir().unwrap();
-        let paths = AppPaths::new(tmp.path().join("app"));
-        paths.ensure().unwrap();
-        let hytale = tmp.path().join("Hytale");
-        fs::create_dir_all(&hytale).unwrap();
-        let fake_launcher = tmp.path().join("launcher.exe");
-        fs::write(&fake_launcher, b"").unwrap();
-        let mut env = env_for(&hytale);
-        env.launcher_path = Some(fake_launcher);
-        env.processes.launcher_running = true;
-        let err = start(&paths, &env, "inst", &tmp.path().join("inst/UserData")).unwrap_err();
-        assert!(matches!(err, Error::OfficialLauncherRunning));
-        assert!(!PatchlineFile::path_in(&hytale).exists(), "nothing written");
+    fn a_pack_session_links_its_folders_until_finished() {
+        let f = fixture();
+        let inst = instance(&f);
+        let session = start(&f.paths, &f.env, "pack", Some(&inst), OpenMode::Hidden).unwrap();
+        let user_data = f.env.default_user_data_dir.clone();
+        assert_eq!(session.linked_into.as_deref(), Some(user_data.as_path()));
+        assert!(user_data.join("Mods/pack.jar").is_file());
+        assert!(!user_data.join("Mods/mine.jar").exists());
+        assert_eq!(load_session(&f.paths), Some(session.clone()));
 
-        env.processes.launcher_running = false;
-        env.processes.game_running = true;
+        assert_eq!(finish(&f.paths, &session).unwrap(), RestoreOutcome::Restored);
+        assert!(user_data.join("Mods/mine.jar").is_file());
+        assert!(load_session(&f.paths).is_none());
+    }
+
+    #[test]
+    fn vanilla_gets_the_players_own_folders() {
+        let f = fixture();
+        let inst = instance(&f);
+        // Left over from a session whose record was lost.
+        pack_folders::link(&f.env.default_user_data_dir, &inst, &f.paths.instances()).unwrap();
+        let session = start(&f.paths, &f.env, VANILLA_TARGET, None, OpenMode::Hidden).unwrap();
+        assert_eq!(session.linked_into, None);
+        assert!(f.env.default_user_data_dir.join("Mods/mine.jar").is_file());
+        assert_eq!(finish(&f.paths, &session).unwrap(), RestoreOutcome::NothingToRestore);
+    }
+
+    #[test]
+    fn the_folder_the_official_launcher_recorded_is_used() {
+        let mut f = fixture();
+        let custom = f.tmp.path().join("Elsewhere/UserData");
+        f.env.configured_user_data_dir = Some(custom.clone());
+        assert_eq!(game_user_data_dir(&f.env, &f.paths), custom);
+        // Never an instance's, which older versions of Hytale: Infinite recorded there.
+        f.env.configured_user_data_dir = Some(f.paths.instances().join("pack/UserData"));
+        assert_eq!(game_user_data_dir(&f.env, &f.paths), f.env.default_user_data_dir);
+    }
+
+    #[test]
+    fn start_refuses_while_the_game_runs_or_a_session_is_on() {
+        let mut f = fixture();
+        let inst = instance(&f);
+        f.env.processes.game_running = true;
         assert!(matches!(
-            start(&paths, &env, "inst", &tmp.path().join("inst/UserData")).unwrap_err(),
+            start(&f.paths, &f.env, "pack", Some(&inst), OpenMode::Hidden).unwrap_err(),
             Error::GameRunning
         ));
+        assert!(f.env.default_user_data_dir.join("Mods/mine.jar").is_file(), "nothing changed");
+
+        f.env.processes.game_running = false;
+        let session = start(&f.paths, &f.env, "pack", Some(&inst), OpenMode::Hidden).unwrap();
+        assert!(matches!(
+            start(&f.paths, &f.env, VANILLA_TARGET, None, OpenMode::Hidden).unwrap_err(),
+            Error::Busy(_)
+        ));
+        finish(&f.paths, &session).unwrap();
     }
 
     #[test]
     fn poll_phases() {
-        let mut s = LaunchSession {
+        let fresh = || LaunchSession {
             target: "x".into(),
-            patchline_file: PathBuf::new(),
-            original_user_data: None,
-            applied_user_data: None,
+            linked_into: None,
             started_at: now_unix(),
             saw_launcher: false,
             saw_game: false,
@@ -346,12 +358,21 @@ mod tests {
         let launcher = ProcessStatus { launcher_running: true, game_running: false };
         let game = ProcessStatus { launcher_running: false, game_running: true };
 
-        // Before the launcher shows up, idle polls don't count.
+        // Before the official launcher shows up, idle polls don't count.
+        let mut s = fresh();
         assert_eq!(poll(&mut s, none).0, LaunchPhase::WaitingForPlay);
         assert_eq!(s.idle_polls, 0);
         assert_eq!(poll(&mut s, launcher).0, LaunchPhase::WaitingForPlay);
         assert_eq!(poll(&mut s, game).0, LaunchPhase::Playing);
         assert!(s.saw_game);
+        // The game has quit; the official launcher staying open doesn't keep the session going.
+        assert_eq!(poll(&mut s, launcher).0, LaunchPhase::Playing);
+        assert_eq!(poll(&mut s, none).0, LaunchPhase::Playing);
+        assert_eq!(poll(&mut s, none).0, LaunchPhase::Finished);
+
+        // Closing the official launcher without playing ends the session too.
+        let mut s = fresh();
+        assert_eq!(poll(&mut s, launcher).0, LaunchPhase::WaitingForPlay);
         assert_eq!(poll(&mut s, none).0, LaunchPhase::WaitingForPlay);
         assert_eq!(poll(&mut s, none).0, LaunchPhase::WaitingForPlay);
         assert_eq!(poll(&mut s, none).0, LaunchPhase::Finished);

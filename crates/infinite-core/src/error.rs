@@ -36,10 +36,6 @@ pub enum Error {
     HytaleNotFound(PathBuf),
     #[error("The official Hytale Launcher could not be found. Set its location in Settings.")]
     OfficialLauncherNotFound,
-    #[error(
-        "The official Hytale Launcher is open. Close it, then press Play again so it can be switched to the selected pack."
-    )]
-    OfficialLauncherRunning,
     #[error("Hytale is already running.")]
     GameRunning,
     #[error("Instance not found: {0}")]
@@ -72,7 +68,6 @@ impl Error {
             Error::CurseForgeApi { .. } => "curseforgeApi",
             Error::HytaleNotFound(_) => "hytaleNotFound",
             Error::OfficialLauncherNotFound => "officialLauncherNotFound",
-            Error::OfficialLauncherRunning => "officialLauncherRunning",
             Error::GameRunning => "gameRunning",
             Error::InstanceNotFound(_) => "instanceNotFound",
             Error::ModNotFound(_) => "modNotFound",

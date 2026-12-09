@@ -33,8 +33,6 @@ pub struct Settings {
     pub hytale_data_dir: Option<PathBuf>,
     /// Override for the official Hytale Launcher executable.
     pub official_launcher_path: Option<PathBuf>,
-    /// The `UserData` folder used for the unmodded game. Detected automatically when empty.
-    pub vanilla_user_data_dir: Option<PathBuf>,
     /// CurseForge API key (https://console.curseforge.com). Falls back to the build-time key.
     pub curseforge_api_key: Option<String>,
     /// Pack index URLs. Anyone can host an index; see docs/PACK_FORMAT.md.
@@ -47,6 +45,11 @@ pub struct Settings {
     pub max_concurrent_downloads: u32,
     /// Offer beta/alpha files when adding mods from CurseForge.
     pub include_prerelease_files: bool,
+    /// Call Hytale's window "Hytale: Infinite" while it runs from here (Windows).
+    pub rename_game_window: bool,
+    /// Show the animated logo over Hytale's on its main menu, in a window of the launcher's own
+    /// (Windows).
+    pub show_menu_logo: bool,
 }
 
 impl Default for Settings {
@@ -54,7 +57,6 @@ impl Default for Settings {
         Self {
             hytale_data_dir: None,
             official_launcher_path: None,
-            vanilla_user_data_dir: None,
             curseforge_api_key: None,
             pack_indexes: vec![DEFAULT_PACK_INDEX.to_string()],
             news_feed: None,
@@ -62,6 +64,8 @@ impl Default for Settings {
             after_launch: AfterLaunch::KeepOpen,
             max_concurrent_downloads: 6,
             include_prerelease_files: false,
+            rename_game_window: true,
+            show_menu_logo: true,
         }
     }
 }
@@ -100,7 +104,6 @@ impl Settings {
         self.last_target = clean(self.last_target);
         self.hytale_data_dir = clean_path(self.hytale_data_dir);
         self.official_launcher_path = clean_path(self.official_launcher_path);
-        self.vanilla_user_data_dir = clean_path(self.vanilla_user_data_dir);
         let mut seen = std::collections::HashSet::new();
         self.pack_indexes = self
             .pack_indexes

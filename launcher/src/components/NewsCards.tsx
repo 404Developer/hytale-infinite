@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { ArrowUpRight, Boxes, Hammer, Infinity as InfinityIcon, Newspaper, Search } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowUpRight, Newspaper } from "lucide-react";
 import { api, assetUrl } from "../lib/api";
 import { useLauncher } from "../lib/store";
 import { formatDate, isUrl } from "../lib/format";
 import { VANILLA, type NewsItem } from "../lib/types";
+import { CardArt } from "./CardArt";
 import { Modal } from "./ui";
 
 type Art = "welcome" | "create" | "pack" | "browse";
@@ -162,13 +163,6 @@ function NewsCard({ card }: { card: Card }) {
   );
 }
 
-const ART_ICONS: Record<Art, ReactNode> = {
-  welcome: <InfinityIcon size={64} strokeWidth={2.2} />,
-  create: <Hammer size={54} strokeWidth={2} />,
-  pack: <Boxes size={56} strokeWidth={2} />,
-  browse: <Search size={52} strokeWidth={2.2} />,
-};
-
 function CardImage({ card }: { card: Card }) {
   const url = assetUrl(card.image);
   const [failed, setFailed] = useState(false);
@@ -180,11 +174,10 @@ function CardImage({ card }: { card: Card }) {
       </div>
     );
   }
-  const art = card.art ?? "welcome";
+  // No picture of its own: a scene drawn for this kind of card.
   return (
-    <div className={`news-image news-art art-${art}`}>
-      <div className="art-grid" />
-      <div className="art-icon">{ART_ICONS[art]}</div>
+    <div className="news-image news-art">
+      <CardArt kind={card.art ?? "welcome"} />
     </div>
   );
 }

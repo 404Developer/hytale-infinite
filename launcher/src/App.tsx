@@ -1,5 +1,6 @@
 import { inTauri } from "./lib/api";
 import { LauncherProvider, useLauncher } from "./lib/store";
+import { useTaskbar } from "./lib/taskbar";
 import { TitleBar } from "./components/TitleBar";
 import { SceneBackground } from "./components/SceneBackground";
 import { Logo } from "./components/Logo";
@@ -24,14 +25,15 @@ export default function App() {
 }
 
 function Shell() {
-  const { panel, targetInstance, accent, accentAlt, launchProblem } = useLauncher();
+  const { panel, targetInstance, accent, accentAlt, launchProblem, progress, session, launching } = useLauncher();
   const covered = panel !== null || launchProblem !== null;
+  useTaskbar(progress, session, launching);
 
   return (
     <div className={`app ${inTauri ? "" : "preview-frame"}`}>
       <SceneBackground accent={accent} accentAlt={accentAlt} image={targetInstance?.branding.background} paused={covered} />
       <TitleBar />
-      <Logo image={targetInstance?.branding.logo} alt={targetInstance?.name} />
+      <Logo image={targetInstance?.branding.logo} alt={targetInstance?.name} paused={covered} />
       <TopMenu />
       <NewsCards />
       <PlayControls />

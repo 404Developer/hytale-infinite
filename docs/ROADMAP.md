@@ -4,18 +4,26 @@
 
 - [x] Home screen laid out like the official Hytale Launcher, with original branding
 - [x] Play unmodded Hytale or any instance; sign-in and updates stay in the official launcher
-- [x] Per-instance mods, worlds and settings (separate `UserData` folders)
+- [x] Per-instance mods, worlds and configs; settings and keybinds stay the player's own
 - [x] Turn pack mods on/off (required mods stay on); add mods from CurseForge or from disk
 - [x] Install packs from pack lists, `.infpack` files, URLs or folders; update without losing choices
       or edited configs
 - [x] Export any instance as a `.infpack`; `infinite-pack` CLI for pack makers
-- [x] Crash-safe restore of the official launcher's settings
+- [x] One-click Play: the official launcher is driven out of sight (Windows)
+- [x] Crash-safe: the player's own mods and worlds always come back
+- [x] Animated logo and app icon; taskbar progress and a badge while Hytale runs
+- [x] Hytale's window says "Hytale: Infinite", and its main menu plays our animated logo (Windows,
+      optional)
 
 ## Next: verify against the real game
 
 Hytale is in early access and its files change. Check on a real install:
 
-- [ ] The official launcher passes `user_data` from `patchline.json` to the game, for every patchline
+- [x] Where the game's data folder comes from: the official launcher picks it per patchline and
+      ignores changes to `user_data` in `patchline.json`, so instances link their folders in instead
+- [ ] One-click Play on the official launcher's Update and Sign-in screens
+- [ ] Which `UserData` folders mods keep their configs in (`Configs`?), to keep the pack folders right
+- [ ] Menu logo after Hytale updates: it is skipped if the home page no longer has `Group #Logo`
 - [ ] Per-world mod settings: Hytale turns mods on per world (off by default in singleplayer). Find
       where that's stored (`Saves/<world>/…`) and have the launcher switch an instance's mods on for its
       worlds, so pack mods work in new worlds without extra clicks

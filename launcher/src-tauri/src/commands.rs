@@ -5,9 +5,10 @@ use std::path::PathBuf;
 
 use infinite_core::Error;
 use infinite_core::curseforge::{CfCategory, CfFile, CurseForge, SearchPage, SearchParams};
-use infinite_core::hytale::{self, HytaleEnvironment};
+use infinite_core::hytale::HytaleEnvironment;
 use infinite_core::instance::{InstalledMod, Instance, InstanceSummary, ModView, PackOrigin};
-use infinite_core::launch::{self, LaunchPhase, RestoreOutcome, VANILLA_TARGET};
+use infinite_core::launch::{self, LaunchPhase, OpenMode, RestoreOutcome, VANILLA_TARGET};
+use infinite_core::official_launcher;
 use infinite_core::modfile;
 use infinite_core::news::{self, NewsItem};
 use infinite_core::pack::{self, PACK_FILE_EXTENSION, PackIndexEntry, is_newer_version};
@@ -19,7 +20,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
-use crate::state::{ActiveSession, AppState, CmdError, CmdResult, EventProgress};
+use crate::state::{ActiveSession, AppState, Assist, CmdError, CmdResult, EventProgress};
 
 fn err(code: &str, message: impl Into<String>) -> CmdError {
     CmdError { code: code.to_string(), message: message.into() }
@@ -120,8 +121,10 @@ pub struct SessionView {
     pub target: String,
     pub phase: LaunchPhase,
     pub started_at: u64,
-    /// Whether the official launcher was switched to another UserData folder.
+    /// Whether an instance's folders stand in for the player's own.
     pub switched_user_data: bool,
+    /// What Hytale: Infinite is doing with the official launcher.
+    pub assist: Assist,
 }
 
 impl From<&ActiveSession> for SessionView {
@@ -130,7 +133,8 @@ impl From<&ActiveSession> for SessionView {
             target: a.session.target.clone(),
             phase: a.phase,
             started_at: a.session.started_at,
-            switched_user_data: a.session.applied_user_data.is_some(),
+            switched_user_data: a.session.linked_into.is_some(),
+            assist: a.assist,
         }
     }
 }
@@ -156,8 +160,7 @@ pub struct EnvironmentView {
 pub async fn get_environment(state: State<'_, AppState>) -> CmdResult<EnvironmentView> {
     let env = state.environment();
     let active = state.active_session();
-    let vanilla =
-        launch::vanilla_user_data_dir(&env, &state.settings(), &state.paths, active.as_ref().map(|a| &a.session));
+    let vanilla = launch::game_user_data_dir(&env, &state.paths);
     Ok(EnvironmentView { env, vanilla_user_data_dir: vanilla, session: active.as_ref().map(SessionView::from) })
 }
 
@@ -386,10 +389,7 @@ pub async fn open_path(app: AppHandle, state: State<'_, AppState>, target: OpenT
         }
         OpenTarget::HytaleData => state.environment().data_dir,
         OpenTarget::LauncherData => state.paths.root().to_path_buf(),
-        OpenTarget::VanillaUserData => {
-            let env = state.environment();
-            launch::vanilla_user_data_dir(&env, &state.settings(), &state.paths, None)
-        }
+        OpenTarget::VanillaUserData => launch::game_user_data_dir(&state.environment(), &state.paths),
     };
     if !path.exists() {
         fs::create_dir_all(&path).map_err(|e| err("io", format!("{}: {e}", path.display())))?;
@@ -802,6 +802,7 @@ pub async fn launch(
     if state.active_session().is_some() {
         return Err(err("sessionActive", "Hytale is already being launched from Hytale: Infinite."));
     }
+    let _launching = state.begin_op("launch")?;
     let env = state.environment();
     if !env.data_dir_exists || env.game.is_none() {
         // Install happens in the official launcher; just open it.
@@ -815,8 +816,8 @@ pub async fn launch(
         return Err(Error::OfficialLauncherNotFound.into());
     }
     let settings = state.settings();
-    let user_dir = if target == VANILLA_TARGET {
-        launch::vanilla_user_data_dir(&env, &settings, &state.paths, None)
+    let instance_user_data = if target == VANILLA_TARGET {
+        None
     } else {
         if state.is_busy(&target) {
             return Err(Error::Busy(target).into());
@@ -835,13 +836,28 @@ pub async fn launch(
                 format!("{} enabled mod(s) are missing: {}", missing.len(), missing.join(", ")),
             ));
         }
-        state.store.user_data_dir(&target)
+        Some(state.store.user_data_dir(&target))
     };
 
-    let session = launch::start(&state.paths, &env, &target, &user_dir)?;
-    let active = ActiveSession { session, phase: LaunchPhase::WaitingForPlay };
+    // Where it can, Infinite drives the official launcher itself, out of sight. One that is already
+    // open is driven as it is.
+    let (mode, assist) = if official_launcher::SUPPORTED {
+        (OpenMode::Hidden, Assist::Starting)
+    } else {
+        (OpenMode::Visible, Assist::Off)
+    };
+    let session = launch::start(&state.paths, &env, &target, instance_user_data.as_deref(), mode)?;
+    let active = ActiveSession { session, phase: LaunchPhase::WaitingForPlay, assist };
     let view = SessionView::from(&active);
     *state.session.lock().expect("session lock") = Some(active);
+    #[cfg(windows)]
+    crate::autoplay::spawn(
+        app.clone(),
+        view.started_at,
+        env.launcher_path.clone().filter(|_| env.processes.launcher_running),
+    );
+    #[cfg(windows)]
+    crate::game_window::spawn(app.clone(), view.started_at);
 
     let mut s = state.settings();
     if s.last_target.as_deref() != Some(target.as_str()) {
@@ -858,19 +874,22 @@ pub async fn launch(
     Ok(view)
 }
 
-/// Put the official launcher's settings back now (only when it and the game are closed).
+/// Bring the official launcher on screen (or open it), for when the player wants to see it.
+/// During a session this also stops Hytale: Infinite from pressing its buttons.
 #[tauri::command]
-pub async fn restore_official_launcher(app: AppHandle, state: State<'_, AppState>) -> CmdResult<RestoreOutcome> {
-    let processes = tokio::task::spawn_blocking(hytale::process_status).await?;
-    if processes.launcher_running || processes.game_running {
-        return Err(err("stillRunning", "Close the Hytale Launcher and the game first."));
+pub async fn show_official_launcher(app: AppHandle, state: State<'_, AppState>) -> CmdResult<()> {
+    #[cfg(windows)]
+    {
+        use infinite_core::official_launcher::LauncherWindow;
+        let shown = tokio::task::spawn_blocking(|| LauncherWindow::find().map(|w| w.bring_out(None))).await?;
+        if shown.is_some() {
+            if let Some(a) = state.active_session() {
+                crate::autoplay::set_assist(&app, a.session.started_at, Assist::NeedsYou);
+            }
+            return Ok(());
+        }
     }
-    let session = state.active_session().map(|a| a.session).or_else(|| launch::load_session(&state.paths));
-    let outcome = match session {
-        Some(s) => launch::finish(&state.paths, &s)?,
-        None => RestoreOutcome::NothingToRestore,
-    };
-    *state.session.lock().expect("session lock") = None;
-    let _ = app.emit("launch-state", LaunchStateEvent { session: None, restored: Some(outcome) });
-    Ok(outcome)
+    let path = state.environment().launcher_path.filter(|p| p.exists()).ok_or(Error::OfficialLauncherNotFound)?;
+    app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(|e| err("open", e.to_string()))?;
+    Ok(())
 }

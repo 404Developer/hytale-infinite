@@ -133,7 +133,7 @@ Don't put mod files in `overrides/Mods`: list them in `mods` so players can turn
 | `logo` | about 600×280, transparent PNG | Replaces the logo top-left. |
 | `background` | 2048×1280 (16:10) | Replaces the animated background. Keep the left side calm: the news cards and buttons sit there. |
 | `icon` | 256×256 | Lists and pickers. |
-| `accent`, `accentAlt` | `#rrggbb` | The Play button, highlights and gradients. |
+| `accent`, `accentAlt` | `#rrggbb` | `accent`: the Play button, toggles, progress bars, the tab you're on, and the aurora and crystals in the art. `accentAlt`: links, update markers and focus rings. The launcher's brass frames stay as they are. |
 
 Images are relative paths inside the pack (`branding/logo.png`) or `https://` URLs. In a bare hosted
 `pack.json`, relative paths are resolved next to the `pack.json` URL.

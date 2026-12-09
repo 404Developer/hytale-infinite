@@ -56,10 +56,6 @@ impl AppPaths {
     pub fn launch_session_file(&self) -> PathBuf {
         self.state().join("launch-session.json")
     }
-    /// Copy of the official launcher's `patchline.json` taken before we last changed it.
-    pub fn patchline_backup_file(&self) -> PathBuf {
-        self.state().join("patchline.json.bak")
-    }
 
     pub fn ensure(&self) -> Result<()> {
         for dir in [self.instances(), self.file_cache(), self.pack_cache(), self.temp(), self.state()] {

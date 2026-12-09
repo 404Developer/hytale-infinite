@@ -1,8 +1,19 @@
-import { useEffect, useState } from "react";
-import { CircleAlert, CircleCheck, Gamepad2, Hourglass, Info, PackageX, RotateCcw, TriangleAlert, X } from "lucide-react";
-import { api, toCmdError } from "../lib/api";
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  AppWindow,
+  CircleAlert,
+  CircleCheck,
+  Gamepad2,
+  Hourglass,
+  Info,
+  LogIn,
+  PackageX,
+  TriangleAlert,
+  X,
+} from "lucide-react";
+import { api } from "../lib/api";
 import { useLauncher } from "../lib/store";
-import { VANILLA } from "../lib/types";
+import { VANILLA, type SessionView } from "../lib/types";
 import { Modal, ProgressLine, Spinner } from "./ui";
 
 export function Toasts() {
@@ -55,60 +66,80 @@ function startedAgo(fromUnix: number, now: number): string {
   return h > 0 ? `Started ${h} h ${m} min ago.` : m > 0 ? `Started ${m} min ago.` : "Started just now.";
 }
 
+/** What the session card says, from the session's phase and what Infinite is doing about it. */
+function sessionCopy(session: SessionView, name: string): { icon: ReactNode; title: string; body: string } {
+  if (session.phase === "playing") {
+    return {
+      icon: <Gamepad2 size={20} />,
+      title: `Playing ${name}`,
+      body: session.switchedUserData ? "Your own mods and worlds come back when you quit." : "Have fun!",
+    };
+  }
+  switch (session.assist) {
+    case "starting":
+      return { icon: <Spinner size={19} />, title: `Starting ${name}…`, body: "Hytale opens in a moment." };
+    case "updating":
+      return {
+        icon: <Spinner size={19} />,
+        title: "Updating Hytale",
+        body: `The Hytale Launcher is installing an update. ${name} starts when it's done.`,
+      };
+    case "sign-in":
+      return {
+        icon: <LogIn size={19} />,
+        title: "Sign in to Hytale",
+        body: `Use the Hytale Launcher to sign in. ${name} starts right after.`,
+      };
+    case "needs-you":
+      return {
+        icon: <Hourglass size={19} />,
+        title: "The Hytale Launcher needs you",
+        body: `Finish there, then press PLAY to start ${name}.`,
+      };
+    default:
+      return {
+        icon: <Hourglass size={19} />,
+        title: "Press PLAY in the Hytale Launcher",
+        body: session.switchedUserData
+          ? `It's ready for ${name}. Sign in there if asked, then press PLAY.`
+          : "Sign in there if asked, then press PLAY.",
+      };
+  }
+}
+
 /** Bottom-right cards: the running launch session and any downloads in progress. */
 export function ActivityDock() {
-  const { session, instances, env, progress, reportError, toast } = useLauncher();
+  const { session, instances, env, progress, reportError } = useLauncher();
   const now = useNow(15000, !!session);
-  const [restoring, setRestoring] = useState(false);
   const tasks = Object.values(progress);
   if (!session && tasks.length === 0) return null;
 
   const name = !session ? "" : session.target === VANILLA ? "Hytale" : (instances.find((i) => i.id === session.target)?.name ?? session.target);
+  const copy = session ? sessionCopy(session, name) : null;
   const officialOpen = env?.processes.launcherRunning ?? false;
-  const gameOpen = env?.processes.gameRunning ?? false;
 
-  const restore = async () => {
-    setRestoring(true);
+  const showOfficial = async () => {
     try {
-      await api.restoreOfficialLauncher();
+      await api.showOfficialLauncher();
     } catch (e) {
-      const err = toCmdError(e);
-      if (err.code === "stillRunning") toast({ kind: "info", title: "Still running", body: err.message });
-      else reportError(e, "Couldn't restore the Hytale Launcher");
-    } finally {
-      setRestoring(false);
+      reportError(e, "Couldn't show the Hytale Launcher");
     }
   };
 
   return (
     <div className="dock">
-      {session && (
+      {session && copy && (
         <div className="dock-card session-card">
-          <div className="session-icon">{session.phase === "playing" ? <Gamepad2 size={20} /> : <Hourglass size={19} />}</div>
+          <div className="session-icon">{copy.icon}</div>
           <div className="session-text">
-            {session.phase === "playing" ? (
-              <>
-                <div className="dock-title">Playing {name}</div>
-                <div className="dock-body">
-                  {startedAgo(session.startedAt, now)}{" "}
-                  {session.switchedUserData
-                    ? "When you quit the game and the Hytale Launcher, everything is switched back."
-                    : "Have fun!"}
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="dock-title">Press PLAY in the Hytale Launcher</div>
-                <div className="dock-body">
-                  {session.switchedUserData
-                    ? `It's set up for ${name}. Sign in there if asked, then press PLAY.`
-                    : "Sign in there if asked, then press PLAY."}
-                </div>
-              </>
-            )}
-            {!officialOpen && !gameOpen && session.switchedUserData && (
-              <button className="linkish accent" onClick={restore} disabled={restoring}>
-                {restoring ? <Spinner size={12} /> : <RotateCcw size={12} />} Restore the Hytale Launcher now
+            <div className="dock-title">{copy.title}</div>
+            <div className="dock-body">
+              {session.phase === "playing" && `${startedAgo(session.startedAt, now)} `}
+              {copy.body}
+            </div>
+            {session.phase !== "playing" && officialOpen && session.assist !== "off" && (
+              <button className="linkish accent" onClick={showOfficial}>
+                <AppWindow size={12} /> Show Hytale Launcher
               </button>
             )}
           </div>
@@ -131,36 +162,6 @@ export function LaunchProblemDialog() {
   const close = clearLaunchProblem;
 
   switch (error.code) {
-    case "officialLauncherRunning":
-      return (
-        <Modal
-          title="Close the Hytale Launcher first"
-          icon={<TriangleAlert size={20} />}
-          onClose={close}
-          footer={
-            <>
-              <button className="btn" onClick={close}>
-                Cancel
-              </button>
-              <button
-                className="btn btn-primary"
-                onClick={() => {
-                  close();
-                  launch();
-                }}
-              >
-                Try again
-              </button>
-            </>
-          }
-        >
-          <p>
-            To play a modpack, Hytale: Infinite points the Hytale Launcher at that pack's own game folder. It can only
-            do that while the Hytale Launcher is closed.
-          </p>
-          <p className="dim">Close the Hytale Launcher (check the system tray too), then press Try again.</p>
-        </Modal>
-      );
     case "missingMods":
       return (
         <Modal

@@ -14,7 +14,6 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let settings: T.Settings = {
   hytaleDataDir: null,
   officialLauncherPath: null,
-  vanillaUserDataDir: null,
   curseforgeApiKey: null,
   packIndexes: ["https://example.com/hytale-infinite/index.json"],
   newsFeed: null,
@@ -22,6 +21,8 @@ let settings: T.Settings = {
   afterLaunch: "keep-open",
   maxConcurrentDownloads: 6,
   includePrereleaseFiles: false,
+  renameGameWindow: true,
+  showMenuLogo: true,
 };
 
 let session: T.SessionView | null = null;
@@ -88,7 +89,7 @@ let instances: T.InstanceSummary[] = [
     missingModCount: 0,
     createdAt: now() - 86400 * 3,
     lastPlayed: now() - 7200,
-    branding: { logo: null, background: null, icon: null, accent: "#8b86ff", accentAlt: "#58d5ff" },
+    branding: { logo: null, background: null, icon: null, accent: "#36d6cb", accentAlt: "#f0bb5c" },
     summary: "The official Hytale: Infinite pack: tech, magic, quests and exploration.",
     links: { website: "https://example.com", discord: "https://discord.gg/example" },
     news: null,
@@ -175,13 +176,14 @@ function cfMod(i: number): T.CfMod {
 }
 
 async function runLaunch(target: string) {
-  session = { target, phase: "waiting-for-play", startedAt: now(), switchedUserData: target !== "vanilla" };
+  session = { target, phase: "waiting-for-play", startedAt: now(), switchedUserData: target !== "vanilla", assist: "starting" };
   emit("launch-state", { session, restored: null });
-  await sleep(4000);
+  emit("processes", { launcherRunning: true, gameRunning: false });
+  await sleep(3000);
   if (!session) return;
-  session = { ...session, phase: "playing" };
+  session = { ...session, phase: "playing", assist: "off" };
   emit("launch-state", { session, restored: null });
-  emit("processes", { launcherRunning: true, gameRunning: true });
+  emit("processes", { launcherRunning: false, gameRunning: true });
   await sleep(8000);
   if (!session) return;
   session = null;
@@ -354,10 +356,12 @@ export const mock = {
         void runLaunch(args.target as string);
         return session;
       }
-      case "restore_official_launcher":
-        session = null;
-        emit("launch-state", { session: null, restored: "nothing-to-restore" });
-        return "nothing-to-restore";
+      case "show_official_launcher":
+        if (session && session.phase !== "playing") {
+          session = { ...session, assist: "needs-you" };
+          emit("launch-state", { session, restored: null });
+        }
+        return null;
       default:
         throw { code: "unknown", message: `mock: unknown command ${cmd}` };
     }

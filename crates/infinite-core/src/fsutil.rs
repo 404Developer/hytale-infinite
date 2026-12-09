@@ -18,8 +18,7 @@ pub fn now_unix() -> u64 {
 }
 
 /// Write `bytes` to `path` atomically: write a sibling temp file, flush it to disk, then rename over
-/// the target. Readers never observe a half-written file, which matters for files the official
-/// Hytale Launcher reads (`patchline.json`).
+/// the target. Readers never observe a half-written file.
 pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
     let dir = path.parent().ok_or_else(|| Error::other(format!("{} has no parent directory", path.display())))?;
     fs::create_dir_all(dir).at(dir)?;
