@@ -116,6 +116,13 @@ pub struct InstalledMod {
     pub size: Option<u64>,
 }
 
+impl Instance {
+    /// Whether this instance is the official Hytale: Infinite pack (see [`crate::pack::OFFICIAL_PACK_ID`]).
+    pub fn is_official_pack(&self) -> bool {
+        self.pack.as_ref().is_some_and(|p| p.id == crate::pack::OFFICIAL_PACK_ID)
+    }
+}
+
 pub fn pack_mod_key(id: &str) -> String {
     format!("pack:{id}")
 }

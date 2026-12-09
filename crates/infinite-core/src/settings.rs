@@ -45,10 +45,9 @@ pub struct Settings {
     pub max_concurrent_downloads: u32,
     /// Offer beta/alpha files when adding mods from CurseForge.
     pub include_prerelease_files: bool,
-    /// Call Hytale's window "Hytale: Infinite" while it runs from here (Windows).
+    /// Call Hytale's window "Hytale: Infinite" while the official pack plays (Windows).
     pub rename_game_window: bool,
-    /// Show the animated logo over Hytale's on its main menu, in a window of the launcher's own
-    /// (Windows).
+    /// Build the animated logo into Hytale's main menu while the official pack plays (Windows).
     pub show_menu_logo: bool,
 }
 

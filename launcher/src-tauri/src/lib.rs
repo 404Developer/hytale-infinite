@@ -7,6 +7,7 @@ mod commands;
 mod game_window;
 mod state;
 mod watcher;
+mod world_mods;
 
 use tauri::{Emitter, Manager, WindowEvent};
 
@@ -31,15 +32,18 @@ pub fn run() {
             let args: Vec<String> = std::env::args().collect();
             *state.pending_open.lock().expect("pending lock") = commands::pack_file_from_args(&args);
             watcher::recover(&state);
-            let recovered = state.active_session().map(|a| a.session.started_at);
+            let recovered = state.active_session().map(|a| (a.session.started_at, a.session.target));
             if recovered.is_none() {
                 game_window::restore_menu_logo(&state);
             }
             app.manage(state);
             watcher::spawn(app.handle().clone());
-            #[cfg(windows)]
-            if let Some(session) = recovered {
+            if let Some((session, target)) = recovered {
+                #[cfg(windows)]
                 game_window::spawn(app.handle().clone(), session);
+                if target != infinite_core::launch::VANILLA_TARGET {
+                    world_mods::spawn(app.handle().clone(), session, target);
+                }
             }
             Ok(())
         })

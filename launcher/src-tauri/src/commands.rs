@@ -8,9 +8,9 @@ use infinite_core::curseforge::{CfCategory, CfFile, CurseForge, SearchPage, Sear
 use infinite_core::hytale::HytaleEnvironment;
 use infinite_core::instance::{InstalledMod, Instance, InstanceSummary, ModView, PackOrigin};
 use infinite_core::launch::{self, LaunchPhase, OpenMode, RestoreOutcome, VANILLA_TARGET};
-use infinite_core::official_launcher;
 use infinite_core::modfile;
 use infinite_core::news::{self, NewsItem};
+use infinite_core::official_launcher;
 use infinite_core::pack::{self, PACK_FILE_EXTENSION, PackIndexEntry, is_newer_version};
 use infinite_core::pack_install::{self, AddModsReport, ExportOptions, InstallContext, InstallReport};
 use infinite_core::progress::{Progress, ProgressUpdate};
@@ -836,6 +836,8 @@ pub async fn launch(
                 format!("{} enabled mod(s) are missing: {}", missing.len(), missing.join(", ")),
             ));
         }
+        // The instance's mods run in every world it has, without ticking them in Hytale.
+        crate::world_mods::apply_now(&state, &target);
         Some(state.store.user_data_dir(&target))
     };
 
@@ -856,8 +858,12 @@ pub async fn launch(
         view.started_at,
         env.launcher_path.clone().filter(|_| env.processes.launcher_running),
     );
+    // Only the official pack wears our branding in the game; game_window decides.
     #[cfg(windows)]
     crate::game_window::spawn(app.clone(), view.started_at);
+    if target != VANILLA_TARGET {
+        crate::world_mods::spawn(app.clone(), view.started_at, target.clone());
+    }
 
     let mut s = state.settings();
     if s.last_target.as_deref() != Some(target.as_str()) {

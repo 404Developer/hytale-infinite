@@ -336,10 +336,7 @@ mod tests {
 
         f.env.processes.game_running = false;
         let session = start(&f.paths, &f.env, "pack", Some(&inst), OpenMode::Hidden).unwrap();
-        assert!(matches!(
-            start(&f.paths, &f.env, VANILLA_TARGET, None, OpenMode::Hidden).unwrap_err(),
-            Error::Busy(_)
-        ));
+        assert!(matches!(start(&f.paths, &f.env, VANILLA_TARGET, None, OpenMode::Hidden).unwrap_err(), Error::Busy(_)));
         finish(&f.paths, &session).unwrap();
     }
 

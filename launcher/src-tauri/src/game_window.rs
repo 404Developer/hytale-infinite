@@ -1,6 +1,6 @@
-//! While Hytale runs from Hytale: Infinite (Windows): calls its window "Hytale: Infinite", and
-//! builds our animated logo into its main menu for as long as it runs (see
-//! `infinite_core::menu_logo`).
+//! While the official Hytale: Infinite pack plays (Windows): calls Hytale's window "Hytale:
+//! Infinite", and builds our animated logo into its main menu for as long as it runs (see
+//! `infinite_core::menu_logo`). The plain game and other packs keep Hytale's own look.
 
 use infinite_core::menu_logo::{self, Sheet};
 
@@ -62,6 +62,11 @@ mod watch {
 
     const BRAND: &str = "Hytale: Infinite";
 
+    /// Whether launching `target` wears our branding in the game: only the official pack does.
+    fn is_branded(state: &AppState, target: &str) -> bool {
+        target != VANILLA_TARGET && state.store.load(target).is_ok_and(|i| i.is_official_pack())
+    }
+
     const TICK: Duration = Duration::from_millis(100);
     /// While the game is starting and its window isn't there yet: often, so the window is renamed
     /// as soon as it exists, before its own title is seen.
@@ -71,8 +76,19 @@ mod watch {
     /// How often to re-read the settings and check the game is still running.
     const SLOW_EVERY: Duration = Duration::from_secs(1);
 
-    /// Follow the game for the launch session that started at `session`.
+    /// Follow the game for the launch session that started at `session`, if it is the official
+    /// pack's. Any other launch looks like the plain game: a logo that an interrupted session left
+    /// on Hytale's menu comes off, and the window keeps its own title.
     pub fn spawn(app: AppHandle, session: u64) {
+        let state = app.state::<AppState>();
+        let branded = state
+            .active_session()
+            .filter(|a| a.session.started_at == session)
+            .is_some_and(|a| is_branded(&state, &a.session.target));
+        if !branded {
+            super::restore_menu_logo(&state);
+            return;
+        }
         std::thread::spawn(move || Watch::new(app, session).run());
     }
 

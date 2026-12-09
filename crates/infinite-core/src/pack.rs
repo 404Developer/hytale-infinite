@@ -24,6 +24,9 @@ pub const PACK_FORMAT_VERSION: u32 = 1;
 pub const PACK_MANIFEST_FILE: &str = "pack.json";
 pub const PACK_FILE_EXTENSION: &str = "infpack";
 pub const DEFAULT_OVERRIDES_DIR: &str = "overrides";
+/// The official Hytale: Infinite pack. Only it wears the launcher's branding in the game (the
+/// window title and the menu logo); the plain game and other packs look like themselves.
+pub const OFFICIAL_PACK_ID: &str = "hytale-infinite";
 
 /// Hard limits that protect against hostile archives.
 const MAX_ARCHIVE_ENTRIES: usize = 50_000;

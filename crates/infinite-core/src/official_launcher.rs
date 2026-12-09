@@ -241,8 +241,13 @@ mod win {
                 let ex_style = GetWindowLongPtrW(h, GWL_EXSTYLE);
                 let tucked = Tucked { x: r.left, y: r.top, ex_style };
                 let _ = ShowWindow(h, SW_HIDE);
-                SetWindowLongPtrW(h, GWL_EXSTYLE, (ex_style | WS_EX_TOOLWINDOW.0 as isize) & !(WS_EX_APPWINDOW.0 as isize));
-                let _ = SetWindowPos(h, None, OUT_OF_SIGHT, OUT_OF_SIGHT, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+                SetWindowLongPtrW(
+                    h,
+                    GWL_EXSTYLE,
+                    (ex_style | WS_EX_TOOLWINDOW.0 as isize) & !(WS_EX_APPWINDOW.0 as isize),
+                );
+                let _ =
+                    SetWindowPos(h, None, OUT_OF_SIGHT, OUT_OF_SIGHT, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
                 let _ = ShowWindow(h, SW_SHOWNOACTIVATE);
                 tucked
             }
@@ -321,7 +326,8 @@ mod win {
             unsafe {
                 CoInitializeEx(None, COINIT_MULTITHREADED).ok().map_err(win_err)?;
                 let com = ComGuard;
-                let uia: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).map_err(win_err)?;
+                let uia: IUIAutomation =
+                    CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).map_err(win_err)?;
                 Ok(Self { uia, _com: com })
             }
         }
@@ -374,7 +380,8 @@ mod win {
             let Some(el) = &self.main else { return Ok(false) };
             // SAFETY: COM calls on an element read on this thread.
             unsafe {
-                let invoke: IUIAutomationInvokePattern = el.GetCurrentPatternAs(UIA_InvokePatternId).map_err(win_err)?;
+                let invoke: IUIAutomationInvokePattern =
+                    el.GetCurrentPatternAs(UIA_InvokePatternId).map_err(win_err)?;
                 invoke.Invoke().map_err(win_err)?;
             }
             Ok(true)

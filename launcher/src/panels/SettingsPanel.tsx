@@ -202,8 +202,8 @@ export function SettingsPanel() {
               <span>Put the animated logo on its main menu</span>
             </div>
             <p className="dim small">
-              Windows only. The logo is added to your copy of Hytale as it starts from here, and taken out again when it
-              closes. Starting Hytale from the official launcher shows its own logo.
+              Only while the {BRAND.name} pack plays, on Windows. The logo is added to your copy of Hytale as the pack
+              starts, and taken out again when it closes. Plain Hytale and other packs keep Hytale's own look.
             </p>
           </Field>
           <Field label="Downloads at once">

@@ -82,6 +82,10 @@ autocomplete. Add `"$schema": "<path or URL to the schema>"` at the top of `pack
 Every mod has an `id` that is unique within the pack and **stays the same across pack versions**: the
 launcher uses it to keep each player's on/off choices when they update.
 
+Players never tick a pack's mods in Hytale's world settings: the launcher switches every mod that is
+on in the instance on in all of its worlds, including worlds made while the game runs, and switches
+off the ones turned off in the launcher.
+
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `id` | | Stable id, same rules as the pack id. |

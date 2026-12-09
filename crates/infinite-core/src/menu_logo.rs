@@ -30,7 +30,8 @@ const SHEET_FILE: &str = "HytaleInfiniteLogo@2x.png";
 const SHEET_REF: &str = "../BigSpriteSheets/HytaleInfiniteLogo.png";
 
 /// Starts our part of the home page; Hytale's own group follows it, hex-encoded.
-const BEGIN: &str = "// Hytale: Infinite's logo, while the game runs from Hytale: Infinite. Hytale's own, hex-encoded: ";
+const BEGIN: &str =
+    "// Hytale: Infinite's logo, while the game runs from Hytale: Infinite. Hytale's own, hex-encoded: ";
 /// Ends our part of the home page.
 const END: &str = "// End of Hytale: Infinite's logo";
 
@@ -164,7 +165,8 @@ pub fn unpatch_home_page(page: &str) -> Option<String> {
 fn logo_group(page: &str) -> Option<(usize, usize)> {
     let start = page.match_indices("Group #Logo").map(|(i, _)| i).find(|&i| {
         let line_start = page[..i].rfind('\n').map_or(0, |n| n + 1);
-        page[line_start..i].trim().is_empty() && !page[i + "Group #Logo".len()..].starts_with(|c: char| c.is_alphanumeric())
+        page[line_start..i].trim().is_empty()
+            && !page[i + "Group #Logo".len()..].starts_with(|c: char| c.is_alphanumeric())
     })?;
     let open = start + page[start..].find('{')?;
     let (mut depth, mut in_string, mut in_comment) = (0usize, false, false);
@@ -235,7 +237,9 @@ mod tests {
     fn swaps_hytales_logo_for_ours() {
         let patched = patch_home_page(PAGE, &SHEET).unwrap();
         assert!(patched.starts_with("$Common = \"../Common.ui\";\n\nGroup {\n  Anchor: (Left: 0, Top: 0, Width: 750"));
-        assert!(patched.ends_with("// End of Hytale: Infinite's logo\n\n@PrimaryButton = TextButton {\n  Anchor: (Top: 10, Height: 60);\n};\n"));
+        assert!(patched.ends_with(
+            "// End of Hytale: Infinite's logo\n\n@PrimaryButton = TextButton {\n  Anchor: (Top: 10, Height: 60);\n};\n"
+        ));
         assert!(!patched.contains("Background: \"../Common/Logo.png\""), "Hytale's logo is gone");
         assert!(patched.contains("Group #Logo {\n  Anchor: (Left: 50, Top: 50, Width: 0, Height: 0);\n}\n"));
         assert!(patched.contains(

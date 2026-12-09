@@ -9,7 +9,8 @@
 //! * [`pack_folders`] – an instance's mods, worlds and configs standing in for the player's own while it plays
 //! * [`official_launcher`] – drive the official launcher out of sight, so PLAY is one click
 //! * [`game_window`]  – the game's window and its title
-//! * [`menu_logo`]    – our animated logo built into Hytale's main menu while the game runs from here
+//! * [`menu_logo`]    – our animated logo built into Hytale's main menu while the official pack runs
+//! * [`world_mods`]   – an instance's mods switched on in all of its worlds
 //! * [`news`]         – news feeds for the home screen
 
 pub mod curseforge;
@@ -32,5 +33,6 @@ pub mod progress;
 pub mod settings;
 #[cfg(windows)]
 mod win32;
+pub mod world_mods;
 
 pub use error::{Error, Result};

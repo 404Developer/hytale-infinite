@@ -27,11 +27,12 @@ product is official. The design follows from that:
   offline mode. Sign-in happens in the official launcher.
 - **Own branding.** The layout follows the official launcher so it feels familiar, but the logo, art,
   icon and colours are our own, and the UI always says it's unofficial.
-- **Hytale's window and menu (Windows, optional).** While the game runs from here, its window is
-  retitled "Hytale: Infinite", and its main menu plays our animated logo in place of Hytale's. The
-  home page's layout file is changed in the player's own copy as the game starts, with our own image
-  added, and put back exactly when it exits. That's a mod as the EULA allows (§3.1); nothing of
-  Hytale's is shipped (§3.3). Both are on by default and can be turned off in Settings.
+- **Hytale's window and menu (Windows, optional).** While the official Hytale: Infinite pack plays,
+  the game's window is retitled "Hytale: Infinite", and its main menu plays our animated logo in place
+  of Hytale's. The home page's layout file is changed in the player's own copy as the game starts,
+  with our own image added, and put back exactly when it exits. That's a mod as the EULA allows
+  (§3.1); nothing of Hytale's is shipped (§3.3). Plain Hytale and every other pack keep Hytale's own
+  title and logo. Both are on by default and can be turned off in Settings.
 - **Mods come from their authors.** Packs reference CurseForge files by id; the launcher downloads them
   through the CurseForge API and respects authors who opt out of third-party downloads.
 
@@ -59,11 +60,19 @@ and rewrites that file whenever it starts, so it can't be pointed elsewhere. Eac
    official launcher opens normally and the player presses Play.
 5. **Watch.** Every 2 seconds the app checks whether `hytale-launcher` and `HytaleClient` are
    running. The window can't be closed meanwhile (it minimizes).
-6. **Restore.** Once the game has exited (or the official launcher was closed without it) for 3
+6. **Mods on in every world.** Hytale starts single-player worlds with every mod off unless the
+   world's own `config.json` turns it on (`"Mods": { "Group:Name": { "Enabled": true } }`), and
+   players normally tick each mod in each world's settings. An instance's mods are its pack, so the
+   launcher does it (`world_mods.rs`): before the game starts it switches the instance's mods on in
+   all of its worlds, and while the game runs it looks at the worlds every 100 ms, so a world made
+   meanwhile, or one whose settings the game saved over ours, gets them too. Mods turned off in the
+   launcher are switched off. Nothing else in the file changes. Plain Hytale's worlds are never
+   touched.
+7. **Restore.** Once the game has exited (or the official launcher was closed without it) for 3
    polls in a row, the links are removed and the player's folders moved back. Only links that point
    into `instances\` are ever removed. If a new folder took the place of one of the player's
    meanwhile, theirs stays parked and the player is told where it is.
-7. **Recover.** If the app crashes or the PC restarts mid-session, the session file is found at the
+8. **Recover.** If the app crashes or the PC restarts mid-session, the session file is found at the
    next start and the restore runs then. Leftover links are also cleared before every launch.
 
 Unmodded Hytale is a launch target too: it plays with the player's own folders.
@@ -74,10 +83,11 @@ account token.
 
 ## Hytale's window and menu (Windows)
 
-While a session is on, the app's `game_window.rs` follows the game:
+While the official pack plays, the app's `game_window.rs` follows the game. Other launches leave
+the game as it is (and take off a logo that an interrupted session left behind):
 
-- **Title** (`infinite_core::game_window`). The window is retitled "Hytale: Infinite" (with the
-  pack's name, for a pack) through `WM_SETTEXT`, the way any program can retitle another's window.
+- **Title** (`infinite_core::game_window`). The window is retitled "Hytale: Infinite" through
+  `WM_SETTEXT`, the way any program can retitle another's window.
   Hytale's own title is compiled into `HytaleClient.exe`, so it can only change once the window
   exists. From the moment the game's process appears, its windows are looked for every 15 ms,
   including hidden ones SDL makes for it (but not SDL's own "SDL_app" helpers), and the rename is
@@ -148,7 +158,9 @@ links to each file's page and imports the files from Downloads/Desktop (matched 
 - `watcher.rs`: the 2-second loop that tracks the session and the Hytale processes.
 - `autoplay.rs` (Windows): drives the official launcher out of sight for one-click Play.
 - `game_window.rs` (Windows): retitles the game's window and builds our logo into its main menu
-  while it runs (see above).
+  while the official pack runs (see above).
+- `world_mods.rs`: switches an instance's mods on in its worlds before the game starts, and keeps
+  them on in new worlds while it runs (see *How launching works*).
 - Events to the UI: `progress`, `launch-state`, `processes`, `instances-changed`, `open-pack-file`
   (a `.infpack` opened while the app runs), `close-blocked`.
 - Single instance: opening a `.infpack` while the app runs hands it to the open window.
