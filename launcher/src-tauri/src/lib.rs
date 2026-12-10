@@ -34,7 +34,7 @@ pub fn run() {
             watcher::recover(&state);
             let recovered = state.active_session().map(|a| (a.session.started_at, a.session.target));
             if recovered.is_none() {
-                game_window::restore_menu_logo(&state);
+                game_window::restore_menus(&state);
             }
             app.manage(state);
             watcher::spawn(app.handle().clone());

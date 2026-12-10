@@ -427,7 +427,8 @@ impl InstanceStore {
             for entry in rd.flatten() {
                 let path = entry.path();
                 let Some(name) = entry.file_name().to_str().map(str::to_string) else { continue };
-                if name.starts_with('.') || !modfile::is_mod_candidate(&path) {
+                // The All mods row is the launcher's own, made to match the mods: not one of them.
+                if name.starts_with('.') || !modfile::is_mod_candidate(&path) || crate::all_mods::is_row(&path) {
                     continue;
                 }
                 if inst.mods.iter().any(|m| m.file_name.eq_ignore_ascii_case(&name)) {

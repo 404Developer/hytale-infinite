@@ -21,18 +21,20 @@ Launcher, and Hypixel Studios' names, logos and trade dress may not be used in a
 product is official. The design follows from that:
 
 - **No game files.** We never download, copy or redistribute Hytale, and never change its code.
-  Installing and updating the game happens in the official launcher. The one change to the player's
-  own copy is the menu logo (below), undone when the game closes.
+  Installing and updating the game happens in the official launcher. The only changes to the
+  player's own copy are the menu logo and a note on the Mods tab (below), undone when the game
+  closes.
 - **No accounts.** We never see, store or forward Hytale credentials or tokens, and there is no
   offline mode. Sign-in happens in the official launcher.
 - **Own branding.** The layout follows the official launcher so it feels familiar, but the logo, art,
   icon and colours are our own, and the UI always says it's unofficial.
-- **Hytale's window and menu (Windows, optional).** While the official Hytale: Infinite pack plays,
-  the game's window is retitled "Hytale: Infinite", and its main menu plays our animated logo in place
-  of Hytale's. The home page's layout file is changed in the player's own copy as the game starts,
-  with our own image added, and put back exactly when it exits. That's a mod as the EULA allows
-  (§3.1); nothing of Hytale's is shipped (§3.3). Plain Hytale and every other pack keep Hytale's own
-  title and logo. Both are on by default and can be turned off in Settings.
+- **Hytale's window and menus (Windows).** While the official Hytale: Infinite pack plays, the
+  game's window is retitled "Hytale: Infinite", its main and pause menus play our animated logo in
+  place of Hytale's, and a note on the Mods tab of its world settings says how the pack's mods are
+  switched on. Three layout files are changed in the player's own copy as the game starts, with our
+  own image and text added, and put back exactly when it exits. That's a mod as the EULA allows (§3.1);
+  nothing of Hytale's is shipped (§3.3). Plain Hytale and every other pack keep Hytale's own look.
+  The title and the logo are on by default and can be turned off in Settings.
 - **Mods come from their authors.** Packs reference CurseForge files by id; the launcher downloads them
   through the CurseForge API and respects authors who opt out of third-party downloads.
 
@@ -60,14 +62,35 @@ and rewrites that file whenever it starts, so it can't be pointed elsewhere. Eac
    official launcher opens normally and the player presses Play.
 5. **Watch.** Every 2 seconds the app checks whether `hytale-launcher` and `HytaleClient` are
    running. The window can't be closed meanwhile (it minimizes).
-6. **Mods on in every world.** Hytale starts single-player worlds with every mod off unless the
-   world's own `config.json` turns it on (`"Mods": { "Group:Name": { "Enabled": true } }`), and
-   players normally tick each mod in each world's settings. An instance's mods are its pack, so the
-   launcher does it (`world_mods.rs`): before the game starts it switches the instance's mods on in
-   all of its worlds, and while the game runs it looks at the worlds every 100 ms, so a world made
-   meanwhile, or one whose settings the game saved over ours, gets them too. Mods turned off in the
-   launcher are switched off. Nothing else in the file changes. Plain Hytale's worlds are never
-   touched.
+6. **Mods in the worlds.** Hytale starts single-player worlds with every mod off unless the
+   world's own `config.json` turns it on (`"Mods": { "Group:Name": { "Enabled": true } }`), and its
+   create screen starts every mod's box off. An instance's mods are its pack, so the launcher sets
+   them up (`world_mods.rs`), keeping a record of what it has set up in each world
+   (`world-mods.json`):
+   - A new world with none of the mods on gets them all. One with some on (ticked while creating
+     it) keeps that pick.
+   - After that the world's choices are the player's: a mod unticked in its settings stays off.
+   - A mod new to the instance (a pack update, or one the player added) comes on in every world.
+   - A mod turned off in the launcher, or removed, goes off in the worlds that have it on, so none
+     waits for it, and comes back on in those worlds when it returns.
+   - The All mods row (below) is on only in worlds where all of its mods are.
+
+   To leave a few mods out of a new world without ticking every other one, each instance with two
+   mods or more gets an **All mods** row (`infinite_core::all_mods`): a folder in its `Mods` holding
+   only a `manifest.json` that depends on every other mod there, rewritten before each launch to
+   match them. Hytale ticks a mod's dependencies when it's ticked, so ticking the row ticks every
+   mod, and the player unticks the ones to leave out (Hytale then unticks the row as well, since it
+   depends on them). Unticking the row leaves the other boxes as they are: Hytale unticks only the
+   mods that depend on the one unticked, and if every mod depended on the row, unticking any one
+   would untick them all. A world must never run the row with one of its mods off: Hytale's server
+   then fails to start (measured with Hytale 0.7.7), hence the last rule. The row is left out of the
+   instance's mod list, and so out of exported packs. (Hytale's create screen can't start with its
+   boxes ticked instead: its code sets every box, whatever the layout says.)
+
+   This runs on every world before the game starts, and while the game runs on each world whose
+   settings change (looked at every 100 ms): Hytale's world server reads a new world's settings
+   about 1.4 s after the world is made (measured with Hytale 0.7.7). Nothing else in the file
+   changes, and plain Hytale's worlds are never touched.
 7. **Restore.** Once the game has exited (or the official launcher was closed without it) for 3
    polls in a row, the links are removed and the player's folders moved back. Only links that point
    into `instances\` are ever removed. If a new folder took the place of one of the player's
@@ -84,7 +107,7 @@ account token.
 ## Hytale's window and menu (Windows)
 
 While the official pack plays, the app's `game_window.rs` follows the game. Other launches leave
-the game as it is (and take off a logo that an interrupted session left behind):
+the game as it is (and undo changes an interrupted session left behind):
 
 - **Title** (`infinite_core::game_window`). The window is retitled "Hytale: Infinite" through
   `WM_SETTEXT`, the way any program can retitle another's window.
@@ -93,18 +116,28 @@ the game as it is (and take off a logo that an interrupted session left behind):
   including hidden ones SDL makes for it (but not SDL's own "SDL_app" helpers), and the rename is
   sent at once. The game applies it when it first handles its window messages, about 0.6 s after its
   window shows (measured with Hytale 0.7.7). The title is checked again every 100 ms.
-- **Menu logo** (`infinite_core::menu_logo`). Hytale's home page, `MainMenu/HomePage.ui` among the
-  game's interface files, draws its logo as `Group #Logo` with a background image, and its menus can
-  play sprite sheets (`Sprite`, as its loading spinner does). The game reads its interface files once,
+- **Menu logo** (`infinite_core::menu_logo`). Hytale's home page and pause menu,
+  `MainMenu/HomePage.ui` and `InGame/Overlays/MenuOverlay.ui` among the game's interface files, draw
+  its logo as `Group #Logo` with a background image, and its menus can play sprite sheets (`Sprite`, as its loading spinner does). The game reads its interface files once,
   as it starts (it logs `Interface loaded.` a few seconds in). So the moment its process appears
   (checked every 100 ms, by which time the official launcher is done with the files), `#Logo` is
   shrunk to nothing, in case the game changes its picture at runtime, and a group of ours plays our
   sheet in its place. The sheet goes beside Hytale's own in `BigSpriteSheets`:
-  `launcher/src-tauri/assets/menu-logo@2x.png`, 84 frames of the logo loop at 12 fps, made by
-  `launcher/scripts/menu-logo-sheet.mjs`. The changed page carries Hytale's original group,
-  hex-encoded in a comment. So when the game exits, the page is put back byte for byte and our image
-  removed, and after a crash the same happens at the next start. Hytale started from the official
-  launcher shows its own logo.
+  `launcher/src-tauri/assets/menu-logo@2x.png`, 90 frames at 12 fps of the emblem with the airship
+  flying round it (`launcher/src/assets/logo/orbit.webm`; the menus can't move anything, so the
+  airship's flight is in the frames), made by `launcher/scripts/menu-logo-sheet.mjs`. The frame is
+  placed so the emblem lines up with Hytale's logo and buttons; on the pause menu, where the logo
+  heads a column of buttons, at the smaller size that menu gives Hytale's logo, with the column kept
+  as long as before. Each changed page carries Hytale's original group, hex-encoded in a comment. So
+  when the game exits, the pages are put back byte for byte and our image removed, and after a crash the same happens at the next start. Hytale started
+  from the official launcher shows its own logo.
+- **Mods tab note** (`infinite_core::mods_note`). The Mods tab of Hytale's world settings
+  (`MainMenu/Adventure/WorldSettings.ui`, used both to create a world and to change one) gets two
+  lines of our own under its list of mods: leave the boxes empty for every mod, or tick All mods
+  and untick the ones to leave out, and a world keeps the player's choices (see *How launching
+  works*). The lines go in at the same moment as the logo, whatever the logo setting, and are only
+  ever added between two comments of ours (`infinite_core::ui_files::Patch`), so taking them out
+  leaves the file byte for byte as it shipped.
 
 ## Data on disk
 
@@ -118,9 +151,10 @@ the game as it is (and take off a logo that an interrupted session left behind):
 │   └── tmp\                       staging for pack installs
 └── instances\<id>\
     ├── instance.json              mod list, on/off state, pack version, override hashes
+    ├── world-mods.json            the mods set up in each world (see How launching works)
     ├── pack\                      copy of the installed pack.json and its branding images
     ├── UserData\                  linked into the game's UserData while this instance plays
-    │   ├── Mods\                  mods that are ON
+    │   ├── Mods\                  mods that are ON, and the launcher's All mods row
     │   ├── Saves\                 worlds
     │   └── Configs\               configs
     └── disabled-mods\             mods that are OFF (moved out of Mods)
@@ -157,10 +191,10 @@ links to each file's page and imports the files from Downloads/Desktop (matched 
   and progress events throttled to 10 per second.
 - `watcher.rs`: the 2-second loop that tracks the session and the Hytale processes.
 - `autoplay.rs` (Windows): drives the official launcher out of sight for one-click Play.
-- `game_window.rs` (Windows): retitles the game's window and builds our logo into its main menu
-  while the official pack runs (see above).
-- `world_mods.rs`: switches an instance's mods on in its worlds before the game starts, and keeps
-  them on in new worlds while it runs (see *How launching works*).
+- `game_window.rs` (Windows): retitles the game's window, and builds our logo into its main and
+  pause menus and our note into its Mods tab, while the official pack runs (see above).
+- `world_mods.rs`: writes an instance's All mods row and sets its mods up in its worlds before the
+  game starts, then in worlds made or changed while it runs (see *How launching works*).
 - Events to the UI: `progress`, `launch-state`, `processes`, `instances-changed`, `open-pack-file`
   (a `.infpack` opened while the app runs), `close-blocked`.
 - Single instance: opening a `.infpack` while the app runs hands it to the open window.
@@ -172,11 +206,16 @@ links to each file's page and imports the files from Downloads/Desktop (matched 
 - `lib/store.tsx`: app state (instances, selected target, session, progress, toasts, open panel) and
   the pack's accent colours as CSS variables.
 - `components/`: the home screen, laid out like the official launcher at 1024×640: logo, news cards,
-  target picker, Play button, footer, and the animated background (`scene.ts`, procedural, no assets).
-  `AnimatedLogo.tsx` plays the emblem's intro once, then its loop (the loop's first frame is the
-  intro's last), from the videos in `assets/logo/`, or a still image when the system asks for less
-  motion. News cards and pack banners without pictures of their own get small pixel-art scenes in
-  the background's style (`pixelArt.ts`, drawn by `CardArt.tsx`): the airship, an anvil, a pile of
+  target picker, Play button, footer, and the animated background (`scene.ts`, procedural), which an
+  airship tours every couple of minutes (`assets/airship/airship.webm`, drawn into the scene so it
+  can pass in front of some islands and behind others). `AnimatedLogo.tsx` plays the emblem's intro
+  once, then the airship flying round it over and over (the orbit the game's menus show too, which
+  starts where the intro comes to rest; the intro fades into it), from the videos in
+  `assets/logo/`, or a still image when the system asks for less motion. The pieces of the intro
+  fly in a little smaller and lower, so they stay inside the window; once they're in, the emblem
+  eases into place while it lights up, and the loop takes over as soon as the intro comes to rest.
+  News cards and pack banners without pictures of their own get small pixel-art scenes in the
+  background's style (`pixelArt.ts`, drawn by `CardArt.tsx`): the airship, an anvil, a pile of
   blocks, a telescope, or an island seeded by the pack.
 - The look comes from the emblem (top of `App.css`): brass frames on deep teal, with the accent's
   cyan kept for what can be done (Play, toggles, progress, the tab you're on) and gold for links

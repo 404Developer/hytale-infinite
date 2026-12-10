@@ -1,9 +1,20 @@
-/* The animated emblem (640×480 frames, transparent), filling its container. */
+/*
+ * The animated emblem, filling its container. The box is the intro's frame (850×686, transparent).
+ * The loop and the still sit where their emblem matches the one the intro ends on.
+ */
 
 .anim-logo {
   position: relative;
   width: 100%;
   height: 100%;
+  transform-origin: 0 0;
+  /* Into place while the emblem lights up: setting off gently, so the move reads as part of it. */
+  transition: transform 2s cubic-bezier(0.45, 0, 0.3, 1);
+}
+
+/* While the pieces fly in: where the container wants them to (none by default). */
+.anim-logo.intro {
+  transform: var(--anim-logo-intro, none);
 }
 
 .anim-logo-media {
@@ -16,7 +27,40 @@
   user-select: none;
 }
 
-/* The loop waits, loaded, under the intro until the intro ends. */
+/*
+ * The orbit's frame is wider (944×686) and its emblem 1.5% larger: at 0.985 it lines up from
+ * (-40, 5). It reaches past the box at the sides, but the airship's path stays inside it.
+ */
+.anim-logo-media.anim-logo-loop {
+  inset: auto;
+  left: -4.706%;
+  top: 0.729%;
+  width: 109.393%;
+  height: 98.5%;
+}
+
+/* The still (704×528) lines up at (73, 79). */
+.anim-logo-media.anim-logo-still {
+  inset: auto;
+  left: 8.588%;
+  top: 11.516%;
+  width: 82.824%;
+  height: 76.968%;
+}
+
+/* The intro, at rest, fading into the loop. */
+.anim-logo-media.fading {
+  opacity: 0;
+  transition: opacity 0.3s linear;
+}
+
+/* The loop waits, loaded, under the intro until the intro comes to rest. */
 .anim-logo-media.waiting {
   visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-logo {
+    transition: none;
+  }
 }

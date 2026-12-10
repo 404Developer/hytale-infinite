@@ -1,50 +1,60 @@
-//! While an instance plays: its mods are switched on in all of its worlds, including worlds made
-//! during the session, so players never tick them in Hytale's world settings (see
-//! `infinite_core::world_mods`).
+//! While an instance plays: its mods run in all of its worlds without being ticked, and each world
+//! keeps the player's own choices (see `infinite_core::world_mods`). Its All mods row ticks them
+//! all at once in Hytale's world settings (see `infinite_core::all_mods`).
 
-use std::path::PathBuf;
 use std::time::Duration;
 
-use infinite_core::world_mods::{self, Keeper, ModSwitches, WorldUpdate};
+use infinite_core::all_mods;
+use infinite_core::instance::Instance;
+use infinite_core::world_mods::{Keeper, ModSwitches, RECORD_FILE, Report};
 use tauri::{AppHandle, Manager};
 
 use crate::state::AppState;
 
-/// How often to look at the worlds while the game runs: often enough to switch a new world's mods
-/// on before the game's world server reads its settings, a second or so after it's made.
+/// How often to look at the worlds while the game runs: often enough to set up a new world before
+/// Hytale's world server reads its settings, a second or so after it's made.
 const LOOK_EVERY: Duration = Duration::from_millis(100);
 
-/// The instance's worlds folder, and which mods its worlds should run.
-fn switches(state: &AppState, instance: &str) -> (PathBuf, ModSwitches) {
-    let saves = state.store.user_data_dir(instance).join("Saves");
+fn keeper(state: &AppState, instance: &str) -> Keeper {
     let switches = ModSwitches::from_folders(&state.store.mods_dir(instance), &state.store.disabled_dir(instance));
-    (saves, switches)
+    Keeper::new(
+        state.store.user_data_dir(instance).join("Saves"),
+        state.store.dir(instance).join(RECORD_FILE),
+        switches,
+    )
 }
 
-fn report(updates: Vec<WorldUpdate>) {
-    for update in updates {
+fn log(report: Report) {
+    for update in report.worlds {
         match update.result {
-            Ok(true) => tracing::info!("switched the instance's mods on in world \"{}\"", update.world),
+            Ok(true) => tracing::info!("set the instance's mods up in world \"{}\"", update.world),
             Ok(false) => {}
-            Err(e) => tracing::warn!("couldn't switch mods on in world \"{}\": {e}", update.world),
+            Err(e) => tracing::warn!("couldn't set the instance's mods up in world \"{}\": {e}", update.world),
         }
+    }
+    if let Some(e) = report.record_error {
+        tracing::warn!("couldn't save which mods are set up in the instance's worlds: {e}");
     }
 }
 
-/// Switch the instance's mods on in the worlds it has now. Called before the game starts.
-pub fn apply_now(state: &AppState, instance: &str) {
-    let (saves, switches) = switches(state, instance);
-    report(world_mods::apply_to_saves(&saves, &switches));
+/// Before the game starts: the instance's All mods row, made to match its mods, and its mods set up
+/// in the worlds it has now. `game_version` is the installed game's.
+pub fn apply_now(state: &AppState, inst: &Instance, game_version: Option<&str>) {
+    let mods_dir = state.store.mods_dir(&inst.id);
+    let switches = ModSwitches::from_folders(&mods_dir, &state.store.disabled_dir(&inst.id));
+    if let Err(e) = all_mods::write(&mods_dir, &inst.name, &switches.on, game_version) {
+        tracing::warn!("couldn't bring the instance's All mods row up to date: {e}");
+    }
+    log(keeper(state, &inst.id).apply_all());
 }
 
-/// Keep them switched on, as worlds are made and saved, for the launch session that started at
-/// `session`.
+/// Keep setting them up, as worlds are made and their settings saved, for the launch session that
+/// started at `session`.
 pub fn spawn(app: AppHandle, session: u64, instance: String) {
     std::thread::spawn(move || {
-        let (saves, switches) = switches(&app.state::<AppState>(), &instance);
-        let mut keeper = Keeper::new(saves, switches);
+        let mut keeper = keeper(&app.state::<AppState>(), &instance);
         while app.state::<AppState>().active_session().is_some_and(|a| a.session.started_at == session) {
-            report(keeper.check());
+            log(keeper.check());
             std::thread::sleep(LOOK_EVERY);
         }
     });

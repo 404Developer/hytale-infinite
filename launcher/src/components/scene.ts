@@ -250,9 +250,35 @@ interface Cloud { x: number; y: number; w: number; h: number; speed: number; a: 
 export interface Scene {
   layout(w: number, h: number): void;
   draw(ctx: CanvasRenderingContext2D, t: number): void;
+  /** Whether the airship is in the sky at `t`, so its video need only play while it is. */
+  airshipFlying(t: number): boolean;
 }
 
-export function createScene(accent: string, accentAlt: string): Scene {
+/** The airship's tour, in seconds: first seen soon after the launcher opens, then every period. */
+const AIRSHIP = { firstAt: 4, period: 110, out: 30, turn: 4, back: 38 };
+/** The airship video's frame: width over height. */
+const AIRSHIP_ASPECT = 320 / 210;
+
+interface AirshipPose {
+  /** Centre of the ship. */
+  x: number;
+  y: number;
+  /** Width; the height follows from the video's aspect. */
+  w: number;
+  /** 1 facing left (as drawn), -1 facing right; between the two while it turns. */
+  facing: number;
+  /** Far off: drawn behind the islands, a little hazed. */
+  far: boolean;
+}
+
+const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
+const smooth = (u: number) => u * u * (3 - 2 * u);
+
+/**
+ * @param airship the airship's current video frame, or null while it has none (not loaded yet,
+ *   or no airship at all)
+ */
+export function createScene(accent: string, accentAlt: string, airship?: () => CanvasImageSource | null): Scene {
   const A = hexToRgb(accent);
   const A2 = hexToRgb(accentAlt);
   const haze: [number, number, number] = [20, 64, 72];
@@ -477,8 +503,56 @@ export function createScene(accent: string, accentAlt: string): Scene {
     ctx.restore();
   }
 
+  /**
+   * Where the airship is at `t`, or null between tours: in from the right, near, cruising to a
+   * turn short of the logo; then away to the right, further off and higher, behind the islands.
+   */
+  function airshipPose(t: number): AirshipPose | null {
+    const k = t - AIRSHIP.firstAt;
+    if (k < 0) return null;
+    const c = k % AIRSHIP.period;
+    const nearW = W * 0.125;
+    const farW = W * 0.085;
+    const nearY = H * 0.23;
+    const farY = H * 0.16;
+    const turnX = W * 0.42;
+    const bob = Math.sin(t * 1.1) * 3 + Math.sin(t * 0.37 + 1) * 2;
+    if (c < AIRSHIP.out) {
+      // Cruising in, slowing as it nears the turn.
+      const u = c / AIRSHIP.out;
+      const x = lerp(W + nearW, turnX, 0.55 * u + 0.45 * (1 - (1 - u) ** 2));
+      return { x, y: nearY + bob, w: nearW, facing: 1, far: false };
+    }
+    if (c < AIRSHIP.out + AIRSHIP.turn) {
+      // Swinging round, drifting a little further on, and drawing away.
+      const v = (c - AIRSHIP.out) / AIRSHIP.turn;
+      const e = smooth(v);
+      const x = turnX - Math.sin(Math.PI * v) * W * 0.025;
+      return { x, y: lerp(nearY, farY, e) + bob, w: lerp(nearW, farW, e), facing: Math.cos(Math.PI * e), far: e > 0.5 };
+    }
+    if (c < AIRSHIP.out + AIRSHIP.turn + AIRSHIP.back) {
+      // Away to the right, gathering speed.
+      const u = (c - AIRSHIP.out - AIRSHIP.turn) / AIRSHIP.back;
+      const x = lerp(turnX, W + farW, 0.5 * u + 0.5 * u * u);
+      return { x, y: farY + bob * 0.7, w: farW, facing: -1, far: true };
+    }
+    return null;
+  }
+
+  function drawAirship(ctx: CanvasRenderingContext2D, pose: AirshipPose, frame: CanvasImageSource) {
+    const h = pose.w / AIRSHIP_ASPECT;
+    ctx.save();
+    ctx.translate(pose.x, pose.y);
+    ctx.scale(pose.facing, 1);
+    ctx.globalAlpha = pose.far ? 0.88 : 1;
+    ctx.drawImage(frame, -pose.w / 2, -h / 2, pose.w, h);
+    ctx.restore();
+  }
+
   function draw(ctx: CanvasRenderingContext2D, t: number) {
     if (!sky || !ridges || !ground) return;
+    const pose = airshipPose(t);
+    const frame = pose ? (airship?.() ?? null) : null;
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
     ctx.drawImage(sky, 0, 0, W, H);
@@ -500,6 +574,9 @@ export function createScene(accent: string, accentAlt: string): Scene {
     }
     ctx.globalAlpha = 1;
     ctx.drawImage(ridges, 0, 0, W, H);
+
+    // The airship, far off: behind the islands.
+    if (pose && frame && pose.far) drawAirship(ctx, pose, frame);
 
     // Islands (far to near), bobbing gently.
     for (const isl of islands) {
@@ -546,6 +623,9 @@ export function createScene(accent: string, accentAlt: string): Scene {
       }
     }
 
+    // The airship, near: in front of the islands.
+    if (pose && frame && !pose.far) drawAirship(ctx, pose, frame);
+
     // Fireflies.
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
@@ -562,5 +642,5 @@ export function createScene(accent: string, accentAlt: string): Scene {
     ctx.drawImage(ground, 0, 0, W, H);
   }
 
-  return { layout, draw };
+  return { layout, draw, airshipFlying: (t) => airshipPose(t) !== null };
 }

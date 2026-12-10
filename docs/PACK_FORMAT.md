@@ -82,9 +82,11 @@ autocomplete. Add `"$schema": "<path or URL to the schema>"` at the top of `pack
 Every mod has an `id` that is unique within the pack and **stays the same across pack versions**: the
 launcher uses it to keep each player's on/off choices when they update.
 
-Players never tick a pack's mods in Hytale's world settings: the launcher switches every mod that is
-on in the instance on in all of its worlds, including worlds made while the game runs, and switches
-off the ones turned off in the launcher.
+Players don't tick a pack's mods in Hytale's world settings: a new world gets every mod that is on
+in the instance, and a mod added later comes on in every world. To leave a few out of a new world,
+they tick the **All mods** row the launcher adds to the list, then untick those. A player can still
+turn a mod off in one world's settings, and it stays off there. Turning a mod off in the launcher
+turns it off in every world.
 
 | Field | Default | Meaning |
 | --- | --- | --- |

@@ -27,18 +27,21 @@ Launcher**. So Hytale: Infinite never downloads game files and never touches you
 the official launcher for you instead. When you press **Play**:
 
 1. For a modpack, the pack's mods, worlds and configs take the place of your own. Yours are moved
-   aside, never copied or deleted, and your settings and keybinds stay the same. The pack's mods
-   are switched on in every world, new ones too, so there's nothing to tick in Hytale.
+   aside, never copied or deleted, and your settings and keybinds stay the same. New worlds start
+   with all of the pack's mods on, so there's nothing to tick in Hytale. To leave some out while
+   creating a world, tick **All mods** on its Mods tab, then untick them. Later, untick a mod in a
+   world's settings to turn it off there; it stays off.
 2. The official launcher starts out of sight and Hytale: Infinite presses **Play** in it. If it needs
    you, to sign in for example, it comes on screen, and Play is still pressed for you afterwards.
 3. Once the game is running the official launcher closes. When you quit, your own mods and worlds are
    put back.
 
-While the Hytale: Infinite pack plays, the game's window is called "Hytale: Infinite" and its main
-menu plays the animated Hytale: Infinite logo in place of Hytale's. The logo is added to your copy of
-the game as the pack starts and taken out again when it closes: one layout file changes and our own
-image is added, and nothing of Hytale's is shipped. Plain Hytale and other packs keep Hytale's own
-look. Both can be turned off in **Library → Settings → Launcher**. The launcher's taskbar button
+While the Hytale: Infinite pack plays, the game's window is called "Hytale: Infinite", its main
+menu plays the animated Hytale: Infinite logo in place of Hytale's, and the Mods tab of its world
+settings has a note saying how the pack's mods are switched on. These are added to your copy of the
+game as the pack starts and taken out again when it closes: two layout files change and our own
+image and text are added, and nothing of Hytale's is shipped. Plain Hytale and other packs keep
+Hytale's own look. The title and the logo can be turned off in **Library → Settings → Launcher**. The launcher's taskbar button
 shows download and launch progress, and a badge while Hytale runs.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the details.

@@ -225,12 +225,18 @@ h3 {
   filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
 }
 
-/* The animated emblem (4:3), in the space above the news cards. */
+/*
+ * The animated emblem, in the space above the news cards. Its box is the intro's frame (850×686) at
+ * 0.44, so it reaches past the window's corner while the emblem itself sits at (38, 20), 250 wide.
+ * The pieces fly in a little smaller (0.40) and lower, where every one stays in the window; once
+ * they're in, the emblem eases up into place while it lights up, before the loop takes over.
+ */
 .logo-emblem {
-  left: 26px;
-  top: 12px;
-  width: 276px;
-  height: 207px;
+  left: -24px;
+  top: -38px;
+  width: 374px;
+  height: 302px;
+  --anim-logo-intro: translate(3.861%, 9.157%) scale(0.9091);
 }
 
 /* ------------------------------------------------------------------------------------------ */

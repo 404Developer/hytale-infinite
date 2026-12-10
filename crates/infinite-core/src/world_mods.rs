@@ -1,41 +1,61 @@
-//! Switching an instance's mods on in its worlds.
+//! Switching an instance's mods on in its worlds, while each world keeps the player's own choices.
 //!
-//! Hytale runs single-player worlds with `--singleplayer`, which leaves every mod off unless the
-//! world's own `config.json` (in its save folder) turns it on:
+//! Hytale runs single-player worlds with every mod off unless the world's own `config.json` (in its
+//! save folder) turns it on:
 //!
 //! ```json
 //! "Mods": { "Infinite:Kinetic": { "Enabled": true } }
 //! ```
 //!
-//! In the plain game, players tick each mod in each world's settings. An instance's mods are its
-//! pack, so the launcher ticks them itself. Before the game starts, it switches the instance's
-//! mods on in every world the instance has ([`apply_to_saves`]). While the game runs, it does the
-//! same for worlds made meanwhile ([`Keeper`]). Mods the player turned off in the launcher are
-//! switched off, so no world waits for a mod that isn't there. Nothing else in `config.json`
-//! changes.
+//! An instance's mods are its pack, so they should run without being ticked, and players should
+//! still be able to turn one off in a world's Mods settings. The launcher keeps a record of what it
+//! has set up in each world ([`RECORD_FILE`], in the instance's folder) and follows these rules:
+//!
+//! 1. **A new world gets every mod.** Hytale's create screen starts every box off, so a new world
+//!    with none of the mods on gets them all. One with some on was picked by the player, and keeps
+//!    that pick. (Ticking the All mods row, [`crate::all_mods`], ticks them all, so a player who
+//!    wants most of them ticks it and unticks the rest.)
+//! 2. **Then the world's choices are the player's.** A mod they turn off there stays off.
+//! 3. **A mod new to the instance** (from a pack update, or added by the player) comes on in every
+//!    world.
+//! 4. **A mod turned off in the launcher, or removed,** goes off in the worlds that have it on, so
+//!    none waits for a mod that isn't there, and comes back on in those worlds when it returns.
+//! 5. **The All mods row runs only with all of its mods.** With one of them off, Hytale's server
+//!    wouldn't start, so the row goes off in such a world (Hytale's screens do the same).
+//!
+//! The rules run on every world before the game starts ([`Keeper::apply_all`]), and while it runs on
+//! each world whose settings change ([`Keeper::check`]). Nothing else in `config.json` changes.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::all_mods;
 use crate::error::{Error, IoContext, Result};
-use crate::fsutil::atomic_write;
+use crate::fsutil::{atomic_write, read_json, write_json_pretty};
 use crate::modfile;
 
 /// A world save's server settings, where Hytale keeps which mods the world runs.
 pub const WORLD_CONFIG: &str = "config.json";
+/// In an instance's folder: what the launcher has set up in each of the instance's worlds.
+pub const RECORD_FILE: &str = "world-mods.json";
+const RECORD_FORMAT_VERSION: u32 = 1;
 const MODS_KEY: &str = "Mods";
 const ENABLED_KEY: &str = "Enabled";
 
-/// Which mods an instance's worlds should run (`on`) and which they must not wait for (`off`),
-/// by Hytale id (`Group:Name`).
+/// The mods an instance runs (`on`) and the ones turned off in the launcher (`off`), by Hytale id
+/// (`Group:Name`). The All mods row is neither.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ModSwitches {
     pub on: BTreeSet<String>,
     pub off: BTreeSet<String>,
+    /// The instance has the All mods row ([`crate::all_mods`]).
+    pub all_mods_row: bool,
 }
 
 impl ModSwitches {
@@ -44,7 +64,7 @@ impl ModSwitches {
     pub fn from_folders(mods_dir: &Path, disabled_dir: &Path) -> Self {
         let on = ids_in(mods_dir);
         let off = ids_in(disabled_dir).into_iter().filter(|id| !on.contains(id)).collect();
-        Self { on, off }
+        Self { on, off, all_mods_row: all_mods::is_installed(mods_dir) }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -53,13 +73,15 @@ impl ModSwitches {
 }
 
 /// The Hytale ids (`Group:Name`) of the mods in a folder: plugin jars, asset packs and unpacked
-/// mods. Files without a manifest that names a group are skipped, since Hytale ids need one.
+/// mods, but not the All mods row. Files without a manifest that names a group are skipped, since
+/// Hytale ids need one.
 pub fn ids_in(dir: &Path) -> BTreeSet<String> {
     let Ok(entries) = fs::read_dir(dir) else { return BTreeSet::new() };
     entries
         .flatten()
         .map(|e| e.path())
         .filter(|p| !p.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.')))
+        .filter(|p| !all_mods::is_row(p))
         .filter(|p| modfile::is_mod_candidate(p))
         .filter_map(|p| modfile::read_metadata(&p))
         .filter(|m| m.group.is_some())
@@ -67,9 +89,115 @@ pub fn ids_in(dir: &Path) -> BTreeSet<String> {
         .collect()
 }
 
-/// Switch mods on and off in one world's `config.json`. Returns whether the file changed: it is
-/// only written when something needs switching.
-pub fn apply_to_world(config: &Path, switches: &ModSwitches) -> Result<bool> {
+/// What the launcher has set up in one world.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorldState {
+    /// The mods set up in this world. Whether they run here is the player's choice from then on.
+    #[serde(default)]
+    pub set_up: BTreeSet<String>,
+    /// Mods switched off here because they left the instance. They come back on when they return.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub parked: BTreeSet<String>,
+}
+
+/// What the launcher has set up in an instance's worlds, by world folder name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Record {
+    pub format_version: u32,
+    #[serde(default)]
+    pub worlds: BTreeMap<String, WorldState>,
+}
+
+impl Default for Record {
+    fn default() -> Self {
+        Self { format_version: RECORD_FORMAT_VERSION, worlds: BTreeMap::new() }
+    }
+}
+
+impl Record {
+    /// The record at `path`. Without one (or one that can't be read) every world is new to the
+    /// launcher, which keeps the pick of any world that has a mod on.
+    pub fn load(path: &Path) -> Self {
+        read_json(path).unwrap_or_default()
+    }
+
+    pub fn save(&self, path: &Path) -> Result<()> {
+        write_json_pretty(path, self)
+    }
+
+    /// Forget the worlds whose folders are gone, so a new world with the same name counts as new.
+    /// Returns whether any were forgotten.
+    fn forget_deleted(&mut self, saves: &Path) -> bool {
+        let before = self.worlds.len();
+        self.worlds.retain(
+            |name, _| !matches!(fs::symlink_metadata(saves.join(name)), Err(e) if e.kind() == ErrorKind::NotFound),
+        );
+        self.worlds.len() != before
+    }
+}
+
+fn is_on(mods: &Map<String, Value>, id: &str) -> bool {
+    mods.get(id).and_then(|entry| entry.get(ENABLED_KEY)).and_then(Value::as_bool) == Some(true)
+}
+
+/// Switch a mod on or off in a world's `Mods` settings. Returns whether that changed anything.
+fn set_enabled(mods: &mut Map<String, Value>, id: &str, on: bool) -> bool {
+    let entry = mods.entry(id.to_string()).or_insert_with(|| Value::Object(Map::new()));
+    if !entry.is_object() {
+        *entry = Value::Object(Map::new());
+    }
+    let entry = entry.as_object_mut().expect("just made an object");
+    if entry.get(ENABLED_KEY).and_then(Value::as_bool) == Some(on) {
+        return false;
+    }
+    entry.insert(ENABLED_KEY.into(), Value::Bool(on));
+    true
+}
+
+/// The rules (see the module docs) for one world's `Mods` settings. `state` is `None` for a world
+/// the launcher hasn't set up yet. Returns whether the settings changed.
+fn apply_rules(mods: &mut Map<String, Value>, switches: &ModSwitches, state: &mut Option<WorldState>) -> bool {
+    let mut changed = false;
+    if state.is_none() {
+        // 1. A new world: with none of the mods on, it gets them all; with some, that's a pick.
+        if !switches.on.iter().any(|id| is_on(mods, id)) {
+            for id in &switches.on {
+                changed |= set_enabled(mods, id, true);
+            }
+        }
+        *state = Some(WorldState { set_up: switches.on.union(&switches.off).cloned().collect(), ..Default::default() });
+    }
+    let state = state.as_mut().expect("just set");
+    // 4. Back in the instance: on again where the launcher switched it off.
+    for id in state.parked.intersection(&switches.on).cloned().collect::<Vec<_>>() {
+        changed |= set_enabled(mods, &id, true);
+        state.parked.remove(&id);
+    }
+    // 3. New to this world: on.
+    for id in switches.on.difference(&state.set_up).cloned().collect::<Vec<_>>() {
+        changed |= set_enabled(mods, &id, true);
+        state.set_up.insert(id);
+    }
+    // 4. No longer in the instance: off where it's on, so the world doesn't wait for it.
+    for id in state.set_up.difference(&switches.on).cloned().collect::<Vec<_>>() {
+        if is_on(mods, &id) {
+            changed |= set_enabled(mods, &id, false);
+            state.parked.insert(id);
+        }
+    }
+    // 5. The All mods row only with every one of its mods, and only where the instance has it.
+    if is_on(mods, all_mods::ID) && !(switches.all_mods_row && switches.on.iter().all(|id| is_on(mods, id))) {
+        changed |= set_enabled(mods, all_mods::ID, false);
+    }
+    changed
+}
+
+/// Apply the rules to one world's `config.json`. `state` is the record's entry for the world
+/// (`None` if it has none), and is updated only once the world's settings are saved. Returns
+/// whether the settings changed: the file is only written when they did.
+pub fn update_world(config: &Path, switches: &ModSwitches, state: &mut Option<WorldState>) -> Result<bool> {
     let bytes = fs::read(config).at(config)?;
     let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&bytes);
     let mut root: Value =
@@ -77,44 +205,23 @@ pub fn apply_to_world(config: &Path, switches: &ModSwitches) -> Result<bool> {
     let Some(settings) = root.as_object_mut() else {
         return Err(Error::other(format!("{} is not a settings object", config.display())));
     };
-
     let mods = settings.entry(MODS_KEY).or_insert_with(|| Value::Object(Map::new()));
     if !mods.is_object() {
         *mods = Value::Object(Map::new());
     }
     let mods = mods.as_object_mut().expect("just made an object");
 
-    let mut changed = false;
-    for id in &switches.on {
-        let entry = mods.entry(id.clone()).or_insert_with(|| Value::Object(Map::new()));
-        if !entry.is_object() {
-            *entry = Value::Object(Map::new());
-        }
-        let entry = entry.as_object_mut().expect("just made an object");
-        if entry.get(ENABLED_KEY).and_then(Value::as_bool) != Some(true) {
-            entry.insert(ENABLED_KEY.into(), Value::Bool(true));
-            changed = true;
-        }
-    }
-    // Off is a world's default, so only mods it has switched on need switching off.
-    for id in &switches.off {
-        if let Some(entry) = mods.get_mut(id).and_then(Value::as_object_mut)
-            && entry.get(ENABLED_KEY).and_then(Value::as_bool) == Some(true)
-        {
-            entry.insert(ENABLED_KEY.into(), Value::Bool(false));
-            changed = true;
-        }
-    }
-
+    let mut next = state.clone();
+    let changed = apply_rules(mods, switches, &mut next);
     if changed {
-        // Hytale writes these files with two-space indents, as serde_json's pretty printer does.
-        let out = serde_json::to_vec_pretty(&root)?;
-        atomic_write(config, &out)?;
+        // Hytale's server writes these files with two-space indents, as serde_json's pretty printer does.
+        atomic_write(config, &serde_json::to_vec_pretty(&root)?)?;
     }
+    *state = next;
     Ok(changed)
 }
 
-/// One world's outcome in [`apply_to_saves`].
+/// One world's outcome.
 #[derive(Debug)]
 pub struct WorldUpdate {
     /// The world's folder name.
@@ -123,7 +230,16 @@ pub struct WorldUpdate {
     pub result: Result<bool>,
 }
 
-/// The worlds in a `Saves` folder: each subfolder with a `config.json`.
+/// What a pass over an instance's worlds did.
+#[derive(Debug, Default)]
+pub struct Report {
+    /// The worlds whose settings changed, or couldn't be read or written.
+    pub worlds: Vec<WorldUpdate>,
+    /// Why the record couldn't be saved, if it couldn't (it is tried again on the next pass).
+    pub record_error: Option<Error>,
+}
+
+/// The worlds in a `Saves` folder: each subfolder with a `config.json`, by folder name.
 fn world_configs(saves: &Path) -> Vec<(String, PathBuf)> {
     let Ok(entries) = fs::read_dir(saves) else { return Vec::new() };
     let mut worlds: Vec<(String, PathBuf)> = entries
@@ -138,82 +254,156 @@ fn world_configs(saves: &Path) -> Vec<(String, PathBuf)> {
     worlds
 }
 
-/// Switch mods on and off in every world in a `Saves` folder.
-pub fn apply_to_saves(saves: &Path, switches: &ModSwitches) -> Vec<WorldUpdate> {
-    if switches.is_empty() {
-        return Vec::new();
-    }
-    world_configs(saves)
-        .into_iter()
-        .map(|(world, config)| WorldUpdate { result: apply_to_world(&config, switches), world })
-        .collect()
+/// When a file was last written, and its size: to see whether it changed since.
+type Stamp = (Option<SystemTime>, u64);
+
+fn stamp(path: &Path) -> Option<Stamp> {
+    fs::metadata(path).ok().map(|m| (m.modified().ok(), m.len()))
 }
 
-/// While the game runs: keeps the mods switched on in every world of a `Saves` folder. Each
-/// [`Keeper::check`] looks only at worlds whose `config.json` changed since the last look: a
-/// world just made, or the game saving its own settings over ours.
+/// Applies the rules to an instance's worlds, keeping the record up to date: on all of them before
+/// the game starts ([`Keeper::apply_all`]), then while it runs on each world whose settings change
+/// ([`Keeper::check`]): a world just made, or the player's choices saved in one.
 pub struct Keeper {
     saves: PathBuf,
+    record_path: PathBuf,
     switches: ModSwitches,
-    /// Each world's `config.json` as it was after the last look: when it was written, and its size.
-    seen: HashMap<PathBuf, (Option<SystemTime>, u64)>,
+    record: Record,
+    /// The record has changes that aren't saved yet.
+    unsaved: bool,
+    /// Each world's `config.json` as it was after the last look.
+    stamps: HashMap<PathBuf, Stamp>,
 }
 
 impl Keeper {
-    pub fn new(saves: PathBuf, switches: ModSwitches) -> Self {
-        Self { saves, switches, seen: HashMap::new() }
+    /// For the worlds in `saves`, with the record at `record_path`.
+    pub fn new(saves: PathBuf, record_path: PathBuf, switches: ModSwitches) -> Self {
+        let record = Record::load(&record_path);
+        Self { saves, record_path, switches, record, unsaved: false, stamps: HashMap::new() }
     }
 
-    fn stamp(config: &Path) -> Option<(Option<SystemTime>, u64)> {
-        fs::metadata(config).ok().map(|m| (m.modified().ok(), m.len()))
+    /// Apply the rules to every world.
+    pub fn apply_all(&mut self) -> Report {
+        self.pass(true)
     }
 
-    /// One look. Returns the worlds whose settings changed just now, and any that couldn't be read
-    /// or written (each problem is reported once, until the file changes again).
-    pub fn check(&mut self) -> Vec<WorldUpdate> {
+    /// Apply the rules to the worlds whose settings changed since the last look.
+    pub fn check(&mut self) -> Report {
+        self.pass(false)
+    }
+
+    fn pass(&mut self, every_world: bool) -> Report {
+        let mut report = Report::default();
         if self.switches.is_empty() {
-            return Vec::new();
+            return report;
         }
-        let mut updates = Vec::new();
+        self.unsaved |= self.record.forget_deleted(&self.saves);
         for (world, config) in world_configs(&self.saves) {
-            let Some(before) = Self::stamp(&config) else { continue };
-            if self.seen.get(&config) == Some(&before) {
+            let Some(before) = stamp(&config) else { continue };
+            if !every_world && self.stamps.get(&config) == Some(&before) {
                 continue;
             }
-            let result = apply_to_world(&config, &self.switches);
-            // A file the game is still writing fails to parse; it changes again when it's done,
-            // and is looked at then.
-            if let Some(after) = Self::stamp(&config) {
-                self.seen.insert(config, after);
+            let mut state = self.record.worlds.get(&world).cloned();
+            let result = update_world(&config, &self.switches, &mut state);
+            // A file the game is still writing doesn't parse: it changes again when it's done, and
+            // is looked at then.
+            if let Some(after) = stamp(&config) {
+                self.stamps.insert(config, after);
+            }
+            if let Some(state) = state
+                && self.record.worlds.get(&world) != Some(&state)
+            {
+                self.record.worlds.insert(world.clone(), state);
+                self.unsaved = true;
             }
             if !matches!(result, Ok(false)) {
-                updates.push(WorldUpdate { world, result });
+                report.worlds.push(WorldUpdate { world, result });
             }
         }
-        updates
+        if self.unsaved {
+            match self.record.save(&self.record_path) {
+                Ok(()) => self.unsaved = false,
+                Err(e) => report.record_error = Some(e),
+            }
+        }
+        report
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
     use std::io::Write;
 
+    const API: &str = "Infinite:API";
+    const KINETIC: &str = "Infinite:Kinetic";
+    const CIRCUITRY: &str = "Infinite:Circuitry";
+
     fn switches(on: &[&str], off: &[&str]) -> ModSwitches {
-        ModSwitches { on: on.iter().map(|s| s.to_string()).collect(), off: off.iter().map(|s| s.to_string()).collect() }
+        ModSwitches {
+            on: on.iter().map(|s| s.to_string()).collect(),
+            off: off.iter().map(|s| s.to_string()).collect(),
+            all_mods_row: false,
+        }
     }
 
-    /// A world config as Hytale writes it: settings in a fixed order, other mods' choices included.
-    fn world(dir: &Path, name: &str, mods: Value) -> PathBuf {
-        let folder = dir.join(name);
+    fn with_row(mut switches: ModSwitches) -> ModSwitches {
+        switches.all_mods_row = true;
+        switches
+    }
+
+    #[test]
+    fn the_all_mods_row_runs_only_with_all_of_its_mods() {
+        let dir = tempfile::tempdir().unwrap();
+        let mods = with_row(switches(&[API, KINETIC], &[]));
+        let set_up = Some(WorldState { set_up: set(&[API, KINETIC]), ..Default::default() });
+
+        // Ticked with every mod: left alone.
+        let all = json!({ API: { "Enabled": true }, KINETIC: { "Enabled": true }, all_mods::ID: { "Enabled": true } });
+        let config = world(dir.path(), "All", all);
+        assert!(!update_world(&config, &mods, &mut set_up.clone()).unwrap());
+
+        // One of its mods unticked (outside Hytale's screens, which untick the row too): off.
+        let one_off =
+            json!({ API: { "Enabled": true }, KINETIC: { "Enabled": false }, all_mods::ID: { "Enabled": true } });
+        let config = world(dir.path(), "OneOff", one_off);
+        assert!(update_world(&config, &mods, &mut set_up.clone()).unwrap());
+        assert_eq!(enabled(&config, all_mods::ID), Some(false));
+        assert_eq!(enabled(&config, KINETIC), Some(false), "the player's choice stays");
+
+        // Never added where it isn't on, and off where the instance has no row any more.
+        let config = world(dir.path(), "None", json!({ API: { "Enabled": true }, KINETIC: { "Enabled": true } }));
+        assert!(!update_world(&config, &mods, &mut set_up.clone()).unwrap());
+        assert_eq!(enabled(&config, all_mods::ID), None);
+        let config = world(dir.path(), "Gone", json!({ API: { "Enabled": true }, all_mods::ID: { "Enabled": true } }));
+        assert!(update_world(&config, &switches(&[API], &[]), &mut None).unwrap());
+        assert_eq!(enabled(&config, all_mods::ID), Some(false));
+    }
+
+    #[test]
+    fn a_new_world_with_only_the_row_ticked_gets_every_mod() {
+        let dir = tempfile::tempdir().unwrap();
+        // The row is no pick of its own: ticking it means every mod.
+        let config = world(dir.path(), "Row", json!({ API: { "Enabled": false }, all_mods::ID: { "Enabled": true } }));
+        let mut state = None;
+        assert!(update_world(&config, &with_row(switches(&[API, KINETIC], &[])), &mut state).unwrap());
+        assert_eq!(enabled(&config, API), Some(true));
+        assert_eq!(enabled(&config, KINETIC), Some(true));
+        assert_eq!(enabled(&config, all_mods::ID), Some(true));
+        assert_eq!(state.unwrap().set_up, set(&[API, KINETIC]), "the row isn't one of the mods");
+    }
+
+    fn set(ids: &[&str]) -> BTreeSet<String> {
+        ids.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// A world config as Hytale writes it: settings in a fixed order, the mods' boxes included.
+    fn world(saves: &Path, name: &str, mods: Value) -> PathBuf {
+        let folder = saves.join(name);
         fs::create_dir_all(&folder).unwrap();
         let config = folder.join(WORLD_CONFIG);
-        let value = serde_json::json!({
-            "Version": 4,
-            "ServerName": "Hytale Server",
-            "Mods": mods,
-            "MaxPlayers": 100,
-        });
+        let value = json!({ "Version": 4, "ServerName": "Hytale Server", "Mods": mods, "MaxPlayers": 100 });
         fs::write(&config, serde_json::to_vec_pretty(&value).unwrap()).unwrap();
         config
     }
@@ -222,58 +412,100 @@ mod tests {
         serde_json::from_slice(&fs::read(config).unwrap()).unwrap()
     }
 
-    #[test]
-    fn switches_mods_on_and_leaves_the_rest_alone() {
-        let dir = tempfile::tempdir().unwrap();
-        let config = world(
-            dir.path(),
-            "My World",
-            serde_json::json!({
-                "Other:Thing": { "Enabled": true },
-                "Infinite:Kinetic": { "Enabled": false, "RequiredVersion": "^0.1.0" }
-            }),
-        );
-        let s = switches(&["Infinite:API", "Infinite:Kinetic"], &[]);
-        assert!(apply_to_world(&config, &s).unwrap());
+    fn enabled(config: &Path, id: &str) -> Option<bool> {
+        read(config)["Mods"][id]["Enabled"].as_bool()
+    }
 
+    #[test]
+    fn a_new_world_gets_every_mod_on() {
+        let dir = tempfile::tempdir().unwrap();
+        // Hytale's create screen: every box off. Another mod's choice is there too.
+        let config = world(dir.path(), "New", json!({ API: { "Enabled": false }, "Other:Thing": { "Enabled": true } }));
+        let mut state = None;
+        assert!(update_world(&config, &switches(&[API, KINETIC], &[CIRCUITRY]), &mut state).unwrap());
+
+        assert_eq!(enabled(&config, API), Some(true));
+        assert_eq!(enabled(&config, KINETIC), Some(true));
+        assert_eq!(enabled(&config, CIRCUITRY), None, "a mod turned off in the launcher isn't added");
+        assert_eq!(enabled(&config, "Other:Thing"), Some(true), "other mods' choices stay");
         let v = read(&config);
-        assert_eq!(v["Mods"]["Infinite:API"]["Enabled"], true);
-        assert_eq!(v["Mods"]["Infinite:Kinetic"]["Enabled"], true);
-        assert_eq!(v["Mods"]["Infinite:Kinetic"]["RequiredVersion"], "^0.1.0", "other fields stay");
-        assert_eq!(v["Mods"]["Other:Thing"]["Enabled"], true, "the player's own choices stay");
         let keys: Vec<&String> = v.as_object().unwrap().keys().collect();
         assert_eq!(keys, ["Version", "ServerName", "Mods", "MaxPlayers"], "the order is kept");
+        assert_eq!(state.as_ref().unwrap().set_up, set(&[API, CIRCUITRY, KINETIC]));
 
         // Already right: nothing is written.
         let written = fs::metadata(&config).unwrap().modified().unwrap();
-        assert!(!apply_to_world(&config, &s).unwrap());
+        assert!(!update_world(&config, &switches(&[API, KINETIC], &[CIRCUITRY]), &mut state).unwrap());
         assert_eq!(fs::metadata(&config).unwrap().modified().unwrap(), written);
+    }
+
+    #[test]
+    fn a_new_world_with_some_mods_ticked_keeps_that_pick() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = world(dir.path(), "Picked", json!({ API: { "Enabled": true }, KINETIC: { "Enabled": false } }));
+        let mut state = None;
+        assert!(!update_world(&config, &switches(&[API, KINETIC, CIRCUITRY], &[]), &mut state).unwrap());
+        assert_eq!(enabled(&config, KINETIC), Some(false));
+        assert_eq!(enabled(&config, CIRCUITRY), None);
+        assert_eq!(state.unwrap().set_up, set(&[API, CIRCUITRY, KINETIC]), "all of them are the player's now");
+    }
+
+    #[test]
+    fn the_players_choices_stick() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = world(dir.path(), "W", json!({ API: { "Enabled": true }, KINETIC: { "Enabled": false } }));
+        let mut state = Some(WorldState { set_up: set(&[API, KINETIC]), ..Default::default() });
+        assert!(!update_world(&config, &switches(&[API, KINETIC], &[]), &mut state).unwrap());
+        assert_eq!(enabled(&config, KINETIC), Some(false));
+    }
+
+    #[test]
+    fn a_mod_new_to_the_instance_comes_on() {
+        let dir = tempfile::tempdir().unwrap();
+        // The player turned the API off here; Kinetic arrives with a pack update.
+        let config = world(dir.path(), "W", json!({ API: { "Enabled": false } }));
+        let mut state = Some(WorldState { set_up: set(&[API]), ..Default::default() });
+        assert!(update_world(&config, &switches(&[API, KINETIC], &[]), &mut state).unwrap());
+        assert_eq!(enabled(&config, KINETIC), Some(true));
+        assert_eq!(enabled(&config, API), Some(false), "the player's choice stays");
+        assert_eq!(state.unwrap().set_up, set(&[API, KINETIC]));
+    }
+
+    #[test]
+    fn mods_that_leave_go_off_and_come_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = world(
+            dir.path(),
+            "W",
+            json!({ API: { "Enabled": true }, KINETIC: { "Enabled": true }, CIRCUITRY: { "Enabled": false } }),
+        );
+        let mut state = Some(WorldState { set_up: set(&[API, KINETIC, CIRCUITRY]), ..Default::default() });
+
+        // Kinetic is turned off in the launcher and Circuitry is removed from the pack.
+        assert!(update_world(&config, &switches(&[API], &[KINETIC]), &mut state).unwrap());
+        assert_eq!(enabled(&config, KINETIC), Some(false));
+        assert_eq!(enabled(&config, CIRCUITRY), Some(false));
+        assert_eq!(state.as_ref().unwrap().parked, set(&[KINETIC]), "Circuitry was off here already");
+
+        // Both come back: Kinetic is on again here, and Circuitry stays as the player had it.
+        assert!(update_world(&config, &switches(&[API, KINETIC, CIRCUITRY], &[]), &mut state).unwrap());
+        assert_eq!(enabled(&config, KINETIC), Some(true));
+        assert_eq!(enabled(&config, CIRCUITRY), Some(false));
+        assert!(state.unwrap().parked.is_empty());
     }
 
     #[test]
     fn handles_worlds_without_mod_settings() {
         let dir = tempfile::tempdir().unwrap();
         let config = world(dir.path(), "Fresh", Value::Null);
-        assert!(apply_to_world(&config, &switches(&["Infinite:API"], &[])).unwrap());
-        assert_eq!(read(&config)["Mods"]["Infinite:API"]["Enabled"], true);
+        assert!(update_world(&config, &switches(&[API], &[]), &mut None).unwrap());
+        assert_eq!(enabled(&config, API), Some(true));
 
         let bare = dir.path().join("Bare");
         fs::create_dir_all(&bare).unwrap();
         fs::write(bare.join(WORLD_CONFIG), "\u{feff}{\"Version\": 4}").unwrap();
-        assert!(apply_to_world(&bare.join(WORLD_CONFIG), &switches(&["Infinite:API"], &[])).unwrap());
-        assert_eq!(read(&bare.join(WORLD_CONFIG))["Mods"]["Infinite:API"]["Enabled"], true);
-    }
-
-    #[test]
-    fn switches_off_only_what_was_on() {
-        let dir = tempfile::tempdir().unwrap();
-        let config = world(dir.path(), "W", serde_json::json!({ "Infinite:Circuitry": { "Enabled": true } }));
-        let s = switches(&[], &["Infinite:Circuitry", "Never:There"]);
-        assert!(apply_to_world(&config, &s).unwrap());
-        let v = read(&config);
-        assert_eq!(v["Mods"]["Infinite:Circuitry"]["Enabled"], false);
-        assert!(v["Mods"].get("Never:There").is_none(), "off is the default, so it isn't written");
-        assert!(!apply_to_world(&config, &s).unwrap());
+        assert!(update_world(&bare.join(WORLD_CONFIG), &switches(&[API], &[]), &mut None).unwrap());
+        assert_eq!(enabled(&bare.join(WORLD_CONFIG), API), Some(true));
     }
 
     #[test]
@@ -282,42 +514,67 @@ mod tests {
         let folder = dir.path().join("Broken");
         fs::create_dir_all(&folder).unwrap();
         fs::write(folder.join(WORLD_CONFIG), b"{ half written").unwrap();
-        assert!(apply_to_world(&folder.join(WORLD_CONFIG), &switches(&["A:B"], &[])).is_err());
+        let mut state = None;
+        assert!(update_world(&folder.join(WORLD_CONFIG), &switches(&[API], &[]), &mut state).is_err());
+        assert!(state.is_none(), "still new: it's set up once it can be read");
         assert_eq!(fs::read(folder.join(WORLD_CONFIG)).unwrap(), b"{ half written");
     }
 
     #[test]
-    fn every_world_in_the_saves_folder() {
+    fn the_keeper_sets_up_new_worlds_then_leaves_them_to_the_player() {
         let dir = tempfile::tempdir().unwrap();
-        let a = world(dir.path(), "A", serde_json::json!({}));
-        let b = world(dir.path(), "B", serde_json::json!({ "Infinite:API": { "Enabled": true } }));
-        fs::create_dir_all(dir.path().join("Not a world")).unwrap();
-        let updates = apply_to_saves(dir.path(), &switches(&["Infinite:API"], &[]));
-        let outcome: Vec<(String, bool)> = updates.into_iter().map(|u| (u.world, u.result.unwrap())).collect();
-        assert_eq!(outcome, [("A".to_string(), true), ("B".to_string(), false)]);
-        assert_eq!(read(&a)["Mods"]["Infinite:API"]["Enabled"], true);
-        assert_eq!(read(&b)["Mods"]["Infinite:API"]["Enabled"], true);
+        let saves = dir.path().join("Saves");
+        fs::create_dir_all(&saves).unwrap();
+        let record = dir.path().join(RECORD_FILE);
+        let mods = switches(&[API, KINETIC], &[]);
+        let mut keeper = Keeper::new(saves.clone(), record.clone(), mods.clone());
+        assert!(keeper.check().worlds.is_empty());
+
+        // The player makes a world, leaving the boxes as Hytale's create screen starts them.
+        let config = world(&saves, "New", json!({ API: { "Enabled": false }, KINETIC: { "Enabled": false } }));
+        let report = keeper.check();
+        assert_eq!(report.worlds.len(), 1);
+        assert_eq!(report.worlds[0].world, "New");
+        assert!(report.record_error.is_none());
+        assert_eq!((enabled(&config, API), enabled(&config, KINETIC)), (Some(true), Some(true)));
+        assert!(Record::load(&record).worlds.contains_key("New"));
+        assert!(keeper.check().worlds.is_empty(), "nothing changed since");
+
+        // They turn Kinetic off in the world's settings: it stays off, now and at the next launch.
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        world(&saves, "New", json!({ API: { "Enabled": true }, KINETIC: { "Enabled": false } }));
+        assert!(keeper.check().worlds.is_empty());
+        let mut next_launch = Keeper::new(saves.clone(), record.clone(), mods.clone());
+        assert!(next_launch.apply_all().worlds.is_empty());
+        assert_eq!(enabled(&config, KINETIC), Some(false));
+
+        // The world is deleted, and another made with its name: that one is new.
+        fs::remove_dir_all(saves.join("New")).unwrap();
+        assert!(next_launch.check().worlds.is_empty());
+        assert!(!Record::load(&record).worlds.contains_key("New"));
+        world(&saves, "New", json!({ API: { "Enabled": false } }));
+        assert_eq!(next_launch.check().worlds.len(), 1);
+        assert_eq!((enabled(&config, API), enabled(&config, KINETIC)), (Some(true), Some(true)));
     }
 
     #[test]
-    fn the_keeper_catches_new_worlds_and_settings_saved_over_ours() {
+    fn without_mods_nothing_is_written() {
         let dir = tempfile::tempdir().unwrap();
-        let mut keeper = Keeper::new(dir.path().to_path_buf(), switches(&["Infinite:API"], &[]));
-        assert!(keeper.check().is_empty());
+        let saves = dir.path().join("Saves");
+        let config = world(&saves, "W", json!({}));
+        let record = dir.path().join(RECORD_FILE);
+        assert!(Keeper::new(saves, record.clone(), ModSwitches::default()).apply_all().worlds.is_empty());
+        assert!(!record.exists());
+        assert_eq!(read(&config)["Mods"], json!({}));
+    }
 
-        // The player makes a world.
-        let config = world(dir.path(), "New", serde_json::json!({}));
-        let updates = keeper.check();
-        assert_eq!(updates.len(), 1);
-        assert_eq!(updates[0].world, "New");
-        assert_eq!(read(&config)["Mods"]["Infinite:API"]["Enabled"], true);
-        assert!(keeper.check().is_empty(), "nothing changed since");
-
-        // The game saves its own settings over ours.
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        world(dir.path(), "New", serde_json::json!({ "Infinite:API": { "Enabled": false } }));
-        assert_eq!(keeper.check().len(), 1);
-        assert_eq!(read(&config)["Mods"]["Infinite:API"]["Enabled"], true);
+    #[test]
+    fn an_unreadable_record_starts_afresh() {
+        let dir = tempfile::tempdir().unwrap();
+        let record = dir.path().join(RECORD_FILE);
+        fs::write(&record, b"not json").unwrap();
+        assert_eq!(Record::load(&record), Record::default());
+        assert_eq!(Record::load(&dir.path().join("missing.json")), Record::default());
     }
 
     #[test]
@@ -344,5 +601,14 @@ mod tests {
         let s = ModSwitches::from_folders(dir.path(), disabled.path());
         assert_eq!(s.on.iter().collect::<Vec<_>>(), ["Infinite:API"]);
         assert_eq!(s.off.iter().collect::<Vec<_>>(), ["Someone:Blocks"], "an id that is also on stays on");
+        assert!(!s.all_mods_row);
+
+        // The All mods row is the launcher's own: noticed, but not one of the mods.
+        jar("Infinite-Kinetic-0.1.0.jar", r#"{"Group":"Infinite","Name":"Kinetic","Version":"0.1.0"}"#);
+        let on = ids_in(dir.path());
+        assert!(all_mods::write(dir.path(), "Pack", &on, Some("0.7.7")).unwrap());
+        let s = ModSwitches::from_folders(dir.path(), disabled.path());
+        assert_eq!(s.on, on);
+        assert!(s.all_mods_row);
     }
 }

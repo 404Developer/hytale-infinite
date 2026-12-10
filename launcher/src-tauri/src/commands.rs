@@ -837,7 +837,7 @@ pub async fn launch(
             ));
         }
         // The instance's mods run in every world it has, without ticking them in Hytale.
-        crate::world_mods::apply_now(&state, &target);
+        crate::world_mods::apply_now(&state, &inst, env.game.as_ref().and_then(|g| g.version.as_deref()));
         Some(state.store.user_data_dir(&target))
     };
 

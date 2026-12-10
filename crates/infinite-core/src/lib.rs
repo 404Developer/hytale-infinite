@@ -10,9 +10,13 @@
 //! * [`official_launcher`] – drive the official launcher out of sight, so PLAY is one click
 //! * [`game_window`]  – the game's window and its title
 //! * [`menu_logo`]    – our animated logo built into Hytale's main menu while the official pack runs
-//! * [`world_mods`]   – an instance's mods switched on in all of its worlds
+//! * [`mods_note`]    – a note on Hytale's world Mods tab while the official pack runs
+//! * [`ui_files`]     – Hytale's interface files, and lines of ours added to them for a while
+//! * [`world_mods`]   – an instance's mods on in its worlds, each world keeping the player's choices
+//! * [`all_mods`]     – the All mods row, which ticks every mod in a world's settings at once
 //! * [`news`]         – news feeds for the home screen
 
+pub mod all_mods;
 pub mod curseforge;
 pub mod download;
 pub mod error;
@@ -23,6 +27,7 @@ pub mod instance;
 pub mod launch;
 pub mod menu_logo;
 pub mod modfile;
+pub mod mods_note;
 pub mod news;
 pub mod official_launcher;
 pub mod pack;
@@ -31,6 +36,7 @@ pub mod pack_install;
 pub mod paths;
 pub mod progress;
 pub mod settings;
+pub mod ui_files;
 #[cfg(windows)]
 mod win32;
 pub mod world_mods;
