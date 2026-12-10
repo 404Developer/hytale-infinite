@@ -27,7 +27,14 @@ export interface Toast {
 export interface LaunchProblem {
   target: string;
   error: T.CmdError;
+  /** How it was being launched. */
+  options: T.LaunchOptions;
+  /** The mods that don't fit Hytale, when that's the problem. */
+  fit: T.ModFit | null;
 }
+
+/** The launch errors that get a dialog. */
+const LAUNCH_PROBLEMS = ["missingMods", "modsDontFit", "gameNotInstalled", "officialLauncherNotFound"];
 
 interface LauncherCtx {
   ready: boolean;
@@ -43,6 +50,8 @@ interface LauncherCtx {
   progress: Record<string, T.ProgressUpdate>;
   cfStatus: T.CfStatus | null;
   updates: T.PackUpdate[];
+  /** How the selected instance's mods fit the installed Hytale. */
+  modFit: T.ModFit | null;
   panel: Panel;
   toasts: Toast[];
   launchProblem: LaunchProblem | null;
@@ -50,7 +59,10 @@ interface LauncherCtx {
   accentAlt: string;
   setPanel(p: Panel): void;
   selectTarget(id: string): void;
-  launch(force?: boolean): Promise<void>;
+  /** Play the selected target, or `id`. */
+  launch(options?: T.LaunchOptions, id?: string): Promise<void>;
+  /** Choose whether an instance plays with the mods that don't fit the installed Hytale. */
+  playMisfits(id: string, play: T.PlayMisfits): Promise<T.ModFit>;
   clearLaunchProblem(): void;
   refreshEnv(): Promise<void>;
   refreshInstances(): Promise<void>;
@@ -81,6 +93,7 @@ export function LauncherProvider({ children }: { children: ReactNode }) {
   const [progress, setProgress] = useState<Record<string, T.ProgressUpdate>>({});
   const [cfStatus, setCfStatus] = useState<T.CfStatus | null>(null);
   const [updates, setUpdates] = useState<T.PackUpdate[]>([]);
+  const [modFit, setModFit] = useState<T.ModFit | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [launchProblem, setLaunchProblem] = useState<LaunchProblem | null>(null);
@@ -150,24 +163,35 @@ export function LauncherProvider({ children }: { children: ReactNode }) {
     api.selectTarget(id).catch(() => {});
   }, []);
 
-  const launch = useCallback(
-    async (force?: boolean) => {
+  const launchTarget = useCallback(
+    async (options: T.LaunchOptions, id: string) => {
       setLaunching(true);
       try {
-        const s = await api.launch(target, force);
+        const s = await api.launch(id, options);
         setSession(s);
       } catch (e) {
-        const err = toCmdError(e);
-        if (["missingMods", "gameNotInstalled", "officialLauncherNotFound"].includes(err.code)) {
-          setLaunchProblem({ target, error: err });
+        const error = toCmdError(e);
+        if (LAUNCH_PROBLEMS.includes(error.code)) {
+          const fit = error.code === "modsDontFit" ? await api.getModFit(id).catch(() => null) : null;
+          setLaunchProblem({ target: id, error, options, fit });
         } else {
-          toast({ kind: "error", title: "Couldn't start Hytale", body: err.message });
+          toast({ kind: "error", title: "Couldn't start Hytale", body: error.message });
         }
       } finally {
         setLaunching(false);
       }
     },
-    [target, toast],
+    [toast],
+  );
+  const launch = useCallback((options: T.LaunchOptions = {}, id = target) => launchTarget(options, id), [launchTarget, target]);
+
+  const playMisfits = useCallback(
+    async (id: string, play: T.PlayMisfits) => {
+      const fit = await api.playMisfits(id, play);
+      if (id === target) setModFit(fit);
+      return fit;
+    },
+    [target],
   );
 
   // Initial load.
@@ -217,6 +241,8 @@ export function LauncherProvider({ children }: { children: ReactNode }) {
           }
         }
       }),
+      // Hytale was updated on the way, and the mods don't fit the new version.
+      on<string>("launch-again", (id) => launchTarget({ force: true, upToDate: true }, id)),
       on<T.ProcessStatus>("processes", (p) => setEnv((e) => (e ? { ...e, processes: p } : e))),
       on<T.ProgressUpdate>("progress", (p) => {
         setProgress((all) => ({ ...all, [p.task]: p }));
@@ -244,7 +270,7 @@ export function LauncherProvider({ children }: { children: ReactNode }) {
       ),
     ];
     return () => offs.forEach((off) => off());
-  }, [refreshEnv, refreshInstances, toast]);
+  }, [refreshEnv, refreshInstances, launchTarget, toast]);
 
   // The game may get installed or updated in the official launcher meanwhile.
   useEffect(() => {
@@ -262,7 +288,24 @@ export function LauncherProvider({ children }: { children: ReactNode }) {
     if (ready && target !== T.VANILLA && !instances.some((i) => i.id === target)) setTarget(T.VANILLA);
   }, [ready, target, instances]);
 
+  // The mods may not fit the game any more once either is updated.
+  const gameVersion = env?.game?.version;
+  useEffect(() => {
+    let stale = false;
+    const set = (fit: T.ModFit | null) => !stale && setModFit(fit);
+    if (target === T.VANILLA || !instances.some((i) => i.id === target)) set(null);
+    else api.getModFit(target).then(set, () => set(null));
+    return () => {
+      stale = true;
+    };
+  }, [target, instances, gameVersion]);
+
   const targetInstance = useMemo(() => instances.find((i) => i.id === target) ?? null, [instances, target]);
+  // Not the ones that have been installed since.
+  const pendingUpdates = useMemo(
+    () => updates.filter((u) => instances.some((i) => i.id === u.instanceId && i.pack?.version === u.installed)),
+    [updates, instances],
+  );
   const accent = isHexColor(targetInstance?.branding.accent) ? targetInstance!.branding.accent! : BRAND.accent;
   const accentAlt = isHexColor(targetInstance?.branding.accentAlt) ? targetInstance!.branding.accentAlt! : BRAND.accentAlt;
 
@@ -288,7 +331,8 @@ export function LauncherProvider({ children }: { children: ReactNode }) {
     launching,
     progress,
     cfStatus,
-    updates,
+    updates: pendingUpdates,
+    modFit,
     panel,
     toasts,
     launchProblem,
@@ -297,6 +341,7 @@ export function LauncherProvider({ children }: { children: ReactNode }) {
     setPanel,
     selectTarget,
     launch,
+    playMisfits,
     clearLaunchProblem: () => setLaunchProblem(null),
     refreshEnv,
     refreshInstances,

@@ -9,6 +9,10 @@ use crate::error::{Error, IoContext, Result};
 /// instance `UserData` path is handed to the game.
 pub const APP_DIR_NAME: &str = "HytaleInfinite";
 
+/// Environment variable naming another folder to use instead, so a launcher being worked on can be
+/// tried out away from your own instances.
+pub const DATA_DIR_VARIABLE: &str = "HYTALE_INFINITE_DATA";
+
 #[derive(Debug, Clone)]
 pub struct AppPaths {
     root: PathBuf,
@@ -22,6 +26,9 @@ impl AppPaths {
     /// `%APPDATA%\HytaleInfinite` on Windows, `~/Library/Application Support/HytaleInfinite` on
     /// macOS, `~/.local/share/HytaleInfinite` on Linux.
     pub fn default_location() -> Result<Self> {
+        if let Some(dir) = std::env::var_os(DATA_DIR_VARIABLE).filter(|d| !d.is_empty()) {
+            return Ok(Self::new(dir));
+        }
         dirs::data_dir()
             .map(|d| Self::new(d.join(APP_DIR_NAME)))
             .ok_or_else(|| Error::other("Could not determine the user data directory"))

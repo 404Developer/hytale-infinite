@@ -1,5 +1,8 @@
 [package]
-name = "hytale-infinite"
+# Also the program's file name. Not "hytale-infinite": Hytale's launcher took hytale-infinite.exe
+# for the running game and held back an update of Hytale (its log, 2026-12-10: "found running hytale
+# processes process_count=1 processes= [hytale-infinite.exe]").
+name = "infinite-launcher"
 description = "Hytale: Infinite — modpack launcher for Hytale (unofficial)"
 authors = ["Hytale: Infinite contributors"]
 version.workspace = true

@@ -27,7 +27,7 @@ fn err(code: &str, message: impl Into<String>) -> CmdError {
 }
 
 /// Mods can't be changed while that instance is being played (files are in use).
-fn ensure_not_playing(state: &AppState, id: &str) -> CmdResult<()> {
+pub fn ensure_not_playing(state: &AppState, id: &str) -> CmdResult<()> {
     if state.active_session().is_some_and(|a| a.session.target == id) {
         return Err(err("playing", "Close Hytale before changing this instance."));
     }
@@ -618,7 +618,18 @@ pub async fn update_pack(
         },
         None => None,
     };
-    let _guard = state.begin_op(&request.id)?;
+    Ok(Some(update_instance(&app, &state, &request.id, origin, request.sha256).await?))
+}
+
+/// Update an instance's pack, from `origin` or where it came from.
+pub async fn update_instance(
+    app: &AppHandle,
+    state: &AppState,
+    id: &str,
+    origin: Option<PackOrigin>,
+    sha256: Option<String>,
+) -> CmdResult<InstallReport> {
+    let _guard = state.begin_op(id)?;
     let cf = state.curseforge();
     let settings = state.settings();
     let progress = EventProgress::new(app.clone());
@@ -629,30 +640,34 @@ pub async fn update_pack(
         curseforge: cf.as_ref(),
         progress: &progress,
         concurrency: settings.max_concurrent_downloads as usize,
-        task: format!("update:{}", request.id),
+        task: format!("update:{id}"),
     };
-    let mut inst = state.store.load(&request.id)?;
-    let result = pack_install::update_instance(&ctx, &mut inst, origin, request.sha256).await;
+    let mut inst = state.store.load(id)?;
+    let result = pack_install::update_instance(&ctx, &mut inst, origin, sha256).await;
     report_failure(&progress, &ctx.task, &result);
     let report = result?;
     let _ = app.emit("instances-changed", ());
-    Ok(Some(report))
+    Ok(report)
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PackUpdate {
-    instance_id: String,
-    pack_id: String,
-    installed: String,
-    latest: String,
-    url: String,
-    sha256: Option<String>,
+    pub instance_id: String,
+    pub pack_id: String,
+    pub installed: String,
+    pub latest: String,
+    pub url: String,
+    pub sha256: Option<String>,
 }
 
 /// Compare installed packs against the configured pack indexes.
 #[tauri::command]
 pub async fn check_pack_updates(state: State<'_, AppState>) -> CmdResult<Vec<PackUpdate>> {
+    find_pack_updates(&state).await
+}
+
+pub async fn find_pack_updates(state: &AppState) -> CmdResult<Vec<PackUpdate>> {
     let mut entries: Vec<PackIndexEntry> = Vec::new();
     for url in state.settings().pack_indexes {
         if let Ok(index) = pack_install::fetch_index(&state.http, &url).await {
@@ -792,17 +807,25 @@ pub async fn get_news(state: State<'_, AppState>, url: String) -> CmdResult<Vec<
 // Launching
 // ---------------------------------------------------------------------------------------------
 
+/// Play the unmodded game or an instance. `force`: even if some of its mods are missing.
+/// `up_to_date`: the official launcher has updated Hytale already, so the installed version is the
+/// one that will run.
 #[tauri::command]
 pub async fn launch(
     app: AppHandle,
     state: State<'_, AppState>,
     target: String,
     force: Option<bool>,
+    up_to_date: Option<bool>,
 ) -> CmdResult<SessionView> {
     if state.active_session().is_some() {
         return Err(err("sessionActive", "Hytale is already being launched from Hytale: Infinite."));
     }
     let _launching = state.begin_op("launch")?;
+    let up_to_date = up_to_date.unwrap_or(false);
+    if target != VANILLA_TARGET {
+        crate::mod_fit::get_newer(&app, &state, &target, up_to_date).await;
+    }
     let env = state.environment();
     if !env.data_dir_exists || env.game.is_none() {
         // Install happens in the official launcher; just open it.
@@ -836,8 +859,12 @@ pub async fn launch(
                 format!("{} enabled mod(s) are missing: {}", missing.len(), missing.join(", ")),
             ));
         }
+        let version = env.game.as_ref().and_then(|g| g.version.as_deref());
+        if let Some(version) = version {
+            crate::mod_fit::ensure_settled(&state, &inst, crate::mod_fit::about_to_run(version, up_to_date))?;
+        }
         // The instance's mods run in every world it has, without ticking them in Hytale.
-        crate::world_mods::apply_now(&state, &inst, env.game.as_ref().and_then(|g| g.version.as_deref()));
+        crate::world_mods::apply_now(&state, &inst, version);
         Some(state.store.user_data_dir(&target))
     };
 

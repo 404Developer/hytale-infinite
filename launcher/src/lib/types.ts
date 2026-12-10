@@ -97,6 +97,35 @@ export interface ModView extends InstalledMod {
   present: boolean;
 }
 
+/** A mod that isn't made for the installed Hytale. */
+export interface Misfit {
+  id: string;
+  key: string | null;
+  name: string;
+  version: string | null;
+  why: "older" | "newer" | "needs-misfit";
+  /** The Hytale it's made for or needs, or the name of the mod it needs. */
+  detail: string;
+}
+
+/** Whether to play with the mods that don't fit the installed Hytale. */
+export type PlayMisfits = "with" | "without";
+
+/** How an instance's mods fit the installed Hytale. */
+export interface ModFit {
+  game: string | null;
+  misfits: Misfit[];
+  /** What the player chose to do about them, if they did. */
+  play: PlayMisfits | null;
+}
+
+export interface LaunchOptions {
+  /** Play even if some mods are missing. */
+  force?: boolean;
+  /** The Hytale Launcher has updated Hytale already. */
+  upToDate?: boolean;
+}
+
 export type PackOrigin =
   | { kind: "url"; url: string }
   | { kind: "archive"; path: string }

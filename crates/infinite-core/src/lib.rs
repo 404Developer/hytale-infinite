@@ -10,6 +10,7 @@
 //! * [`official_launcher`] – drive the official launcher out of sight, so PLAY is one click
 //! * [`game_window`]  – the game's window and its title
 //! * [`menu_logo`]    – our animated logo built into Hytale's main menu while the official pack runs
+//! * [`mod_fit`]      – whether an instance's mods are made for the Hytale that's installed
 //! * [`mods_note`]    – a note on Hytale's world Mods tab while the official pack runs
 //! * [`ui_files`]     – Hytale's interface files, and lines of ours added to them for a while
 //! * [`world_mods`]   – an instance's mods on in its worlds, each world keeping the player's choices
@@ -26,6 +27,7 @@ pub mod hytale;
 pub mod instance;
 pub mod launch;
 pub mod menu_logo;
+pub mod mod_fit;
 pub mod modfile;
 pub mod mods_note;
 pub mod news;

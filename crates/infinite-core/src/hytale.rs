@@ -269,8 +269,8 @@ pub struct HytaleEnvironment {
     pub processes: ProcessStatus,
 }
 
-/// Inspect the machine. Never fails: missing pieces are reported as `None`/`false`.
-pub fn detect(data_dir_override: Option<&Path>, launcher_override: Option<&Path>) -> HytaleEnvironment {
+/// The Hytale data folder, the official launcher's `patchline.json` in it, and the patchline it plays.
+fn locate(data_dir_override: Option<&Path>) -> (PathBuf, Option<PatchlineFile>, String) {
     let data_dir =
         data_dir_override.map(Path::to_path_buf).or_else(default_data_dir).unwrap_or_else(|| PathBuf::from("Hytale"));
     let patchline_file = PatchlineFile::read(&data_dir).unwrap_or_else(|err| {
@@ -279,6 +279,18 @@ pub fn detect(data_dir_override: Option<&Path>, launcher_override: Option<&Path>
     });
     let patchline =
         patchline_file.as_ref().map(|p| p.patchline().to_string()).unwrap_or_else(|| DEFAULT_PATCHLINE.to_string());
+    (data_dir, patchline_file, patchline)
+}
+
+/// The installed game, for the patchline the official launcher plays.
+pub fn installed_game(data_dir_override: Option<&Path>) -> Option<GameInstall> {
+    let (data_dir, _, patchline) = locate(data_dir_override);
+    find_game(&data_dir, &patchline)
+}
+
+/// Inspect the machine. Never fails: missing pieces are reported as `None`/`false`.
+pub fn detect(data_dir_override: Option<&Path>, launcher_override: Option<&Path>) -> HytaleEnvironment {
+    let (data_dir, patchline_file, patchline) = locate(data_dir_override);
     let launcher_path = launcher_override.map(Path::to_path_buf).filter(|p| p.exists()).or_else(default_launcher_path);
     HytaleEnvironment {
         data_dir_exists: data_dir.is_dir(),

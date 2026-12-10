@@ -5,6 +5,7 @@
 mod autoplay;
 mod commands;
 mod game_window;
+mod mod_fit;
 mod state;
 mod watcher;
 mod world_mods;
@@ -91,6 +92,8 @@ pub fn run() {
             commands::export_pack,
             commands::build_pack_archive,
             commands::get_news,
+            mod_fit::get_mod_fit,
+            mod_fit::play_misfits,
             commands::launch,
             commands::show_official_launcher,
         ])

@@ -12,8 +12,9 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
+import { misfitReason, misfitTitle } from "../lib/modFit";
 import { useLauncher } from "../lib/store";
-import { VANILLA, type SessionView } from "../lib/types";
+import { VANILLA, type PlayMisfits, type SessionView } from "../lib/types";
 import { Modal, ProgressLine, Spinner } from "./ui";
 
 export function Toasts() {
@@ -156,12 +157,62 @@ export function ActivityDock() {
 
 /** Launch errors that need a decision from the player. */
 export function LaunchProblemDialog() {
-  const { launchProblem, clearLaunchProblem, launch, setPanel } = useLauncher();
+  const { launchProblem, clearLaunchProblem, launch, playMisfits, instances, setPanel, reportError } = useLauncher();
   if (!launchProblem) return null;
-  const { error, target } = launchProblem;
+  const { error, target, options, fit } = launchProblem;
   const close = clearLaunchProblem;
 
+  // Mods that don't fit Hytale: remember what the player wants done with them, and go on.
+  const play = async (misfits: PlayMisfits) => {
+    close();
+    try {
+      await playMisfits(target, misfits);
+      await launch(options, target);
+    } catch (e) {
+      reportError(e, "Couldn't start Hytale");
+    }
+  };
+
   switch (error.code) {
+    case "modsDontFit":
+      if (!fit || fit.misfits.length === 0) break;
+      return (
+        <Modal
+          title={misfitTitle(fit)}
+          subtitle={`You have Hytale ${fit.game}`}
+          icon={<PackageX size={22} />}
+          onClose={close}
+          footer={
+            <>
+              <button className="btn" onClick={() => play("with")}>
+                Play anyway
+              </button>
+              <button className="btn btn-primary" onClick={() => play("without")}>
+                Play without them
+              </button>
+            </>
+          }
+        >
+          <p>
+            Mods made for another version of Hytale can crash the game or kick you out of your world.
+            {instances.some((i) => i.id === target && i.pack) &&
+              " Hytale: Infinite updates the pack's mods as soon as there are new ones."}
+          </p>
+          <div className="misfit-list">
+            {fit.misfits.map((m) => (
+              <div key={m.id} className="misfit">
+                <span className="misfit-name truncate">{m.name}</span>
+                {m.version && <span className="mod-version">{m.version}</span>}
+                <span className="misfit-reason">{misfitReason(m)}</span>
+              </div>
+            ))}
+          </div>
+          <p className="dim mt-s">
+            If you play without them, what you've built with them stays in your worlds, and works again once they're
+            updated.
+          </p>
+        </Modal>
+      );
     case "missingMods":
       return (
         <Modal
@@ -183,7 +234,7 @@ export function LaunchProblemDialog() {
                 className="btn btn-primary"
                 onClick={() => {
                   close();
-                  launch(true);
+                  launch({ ...options, force: true }, target);
                 }}
               >
                 Play anyway
@@ -250,11 +301,10 @@ export function LaunchProblemDialog() {
           <p className="dim">Install the Hytale Launcher, or tell us where it is in Settings.</p>
         </Modal>
       );
-    default:
-      return (
-        <Modal title="Couldn't start Hytale" icon={<CircleAlert size={20} />} onClose={close}>
-          <p>{error.message}</p>
-        </Modal>
-      );
   }
+  return (
+    <Modal title="Couldn't start Hytale" icon={<CircleAlert size={20} />} onClose={close}>
+      <p>{error.message}</p>
+    </Modal>
+  );
 }

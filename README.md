@@ -36,6 +36,11 @@ the official launcher for you instead. When you press **Play**:
 3. Once the game is running the official launcher closes. When you quit, your own mods and worlds are
    put back.
 
+A Hytale update can break mods made for the version before it. Hytale: Infinite checks before it
+starts the game: it gets the pack's newest version, and if some mods still aren't ready for the new
+Hytale, it asks whether to play without them for now. What you've built with them stays in your
+worlds, and works again once they're updated.
+
 While the Hytale: Infinite pack plays, the game's window is called "Hytale: Infinite", its main
 menu plays the animated Hytale: Infinite logo in place of Hytale's, and the Mods tab of its world
 settings has a note saying how the pack's mods are switched on. These are added to your copy of the

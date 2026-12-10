@@ -202,6 +202,14 @@ A pack list is a JSON file anyone can host (a GitHub repository works well). Pla
 bare `pack.json`. Include `sha256` (from `infinite-pack index-entry`) so the download is verified.
 The `id` must match the `id` inside the pack.
 
+### When Hytale updates
+
+Each mod's own `manifest.json` says which versions of Hytale it's made for (`ServerVersion`). When
+Hytale moves on from some of a pack's mods, the launcher looks in the pack lists before it starts
+the game, and installs a newer version of the pack without asking. If there isn't one, the player
+chooses whether to play without those mods. So after a Hytale update, publish a version with
+updated mods as soon as you can.
+
 ## News feed
 
 The home screen shows the first two items of the selected pack's feed (or of the feed set in Settings

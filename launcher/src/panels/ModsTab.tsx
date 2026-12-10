@@ -3,7 +3,8 @@ import { Check, Download, ExternalLink, FilePlus2, FolderInput, Lock, Search, Tr
 import { api, onFileDrop } from "../lib/api";
 import { useLauncher } from "../lib/store";
 import { formatBytes, isUrl } from "../lib/format";
-import type { InstanceDetail, ManualDownload, ModView } from "../lib/types";
+import { misfitReason, misfitTitle } from "../lib/modFit";
+import type { InstanceDetail, ManualDownload, Misfit, ModFit, ModView, PlayMisfits } from "../lib/types";
 import { Avatar, ConfirmButton, EmptyState, Spinner, Toggle } from "../components/ui";
 
 type Filter = "all" | "enabled" | "disabled" | "user";
@@ -23,13 +24,32 @@ export function ModsTab({
   onBrowse: () => void;
   onManual: (items: ManualDownload[]) => void;
 }) {
-  const { reportError, toast } = useLauncher();
+  const { reportError, toast, playMisfits } = useLauncher();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [dropping, setDropping] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [fit, setFit] = useState<ModFit | null>(null);
   const locked = detail.playing;
   const id = detail.id;
+
+  // Queued, so it sees the change that's being made to a mod.
+  useEffect(() => {
+    let stale = false;
+    queue(() => api.getModFit(id)).then(
+      (f) => !stale && setFit(f),
+      () => !stale && setFit(null),
+    );
+    return () => {
+      stale = true;
+    };
+  }, [id, detail.mods, queue]);
+
+  const choose = (play: PlayMisfits) => {
+    queue(() => playMisfits(id, play))
+      .then(setFit)
+      .catch((e) => reportError(e));
+  };
 
   const setEnabled = (keys: string[], enabled: boolean) => {
     if (keys.length === 0) return;
@@ -162,6 +182,21 @@ export function ModsTab({
           <Lock size={15} /> You're playing this instance. Mods can be changed again after you quit Hytale.
         </div>
       )}
+      {fit && fit.misfits.length > 0 && (
+        <div className="banner banner-warn">
+          <TriangleAlert size={15} />
+          <span>
+            {misfitTitle(fit)} for Hytale {fit.game}.
+            {fit.play === "without" && " You're playing without them."}
+            {fit.play === "with" && " You're playing with them anyway."}
+          </span>
+          {!locked && (
+            <button className="linkish accent" onClick={() => choose(fit.play === "without" ? "with" : "without")}>
+              {fit.play === "without" ? "Play with them" : "Play without them"}
+            </button>
+          )}
+        </div>
+      )}
       {missing.length > 0 && (
         <div className="banner banner-warn">
           <TriangleAlert size={15} />
@@ -231,7 +266,14 @@ export function ModsTab({
                 )}
               </div>
               {mods.map((m) => (
-                <ModRow key={m.key} m={m} locked={locked} onToggle={(v) => setEnabled([m.key], v)} onRemove={() => remove(m)} />
+                <ModRow
+                  key={m.key}
+                  m={m}
+                  misfit={m.enabled ? fit?.misfits.find((x) => x.key === m.key) : undefined}
+                  locked={locked}
+                  onToggle={(v) => setEnabled([m.key], v)}
+                  onRemove={() => remove(m)}
+                />
               ))}
             </div>
           );
@@ -242,7 +284,19 @@ export function ModsTab({
   );
 }
 
-function ModRow({ m, locked, onToggle, onRemove }: { m: ModView; locked: boolean; onToggle: (v: boolean) => void; onRemove: () => void }) {
+function ModRow({
+  m,
+  misfit,
+  locked,
+  onToggle,
+  onRemove,
+}: {
+  m: ModView;
+  misfit?: Misfit;
+  locked: boolean;
+  onToggle: (v: boolean) => void;
+  onRemove: () => void;
+}) {
   const toggleTitle = m.required ? "Required by the pack" : m.enabled ? "Turn off" : "Turn on";
   return (
     <div className={`mod-row ${m.enabled ? "" : "off"} ${m.present ? "" : "missing"}`}>
@@ -271,6 +325,7 @@ function ModRow({ m, locked, onToggle, onRemove }: { m: ModView; locked: boolean
         {m.source.type === "curseforge" && <span className="pill pill-cf">CurseForge</span>}
         {m.source.type === "local" && <span className="pill">Local file</span>}
         {!m.present && <span className="pill pill-warn">Missing</span>}
+        {misfit && <span className="pill pill-warn">{misfitReason(misfit)}</span>}
       </div>
       <div className="mod-actions">
         {m.origin === "user" && (

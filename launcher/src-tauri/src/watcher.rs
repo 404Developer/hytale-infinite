@@ -46,6 +46,33 @@ fn touch_last_played(state: &AppState, target: &str) {
     }
 }
 
+/// End the session that started at `session`: put the player's own folders back and tell the UI.
+/// Returns whether it's over; it isn't while a file in those folders is still in use, say.
+pub fn end(app: &AppHandle, session: u64) -> bool {
+    let state = app.state::<AppState>();
+    let outcome = {
+        let mut guard = state.session.lock().expect("session lock");
+        let Some(active) = guard.as_ref().filter(|a| a.session.started_at == session) else { return true };
+        match launch::finish(&state.paths, &active.session) {
+            Ok(outcome) => {
+                *guard = None;
+                outcome
+            }
+            Err(err) => {
+                tracing::warn!("could not put the player's own folders back yet: {err}");
+                return false;
+            }
+        }
+    };
+    let _ = app.emit("launch-state", LaunchStateEvent { session: None, restored: Some(outcome) });
+    if let Some(w) = app.get_webview_window("main")
+        && w.is_minimized().unwrap_or(false)
+    {
+        let _ = w.unminimize();
+    }
+    true
+}
+
 pub fn spawn(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let mut last_processes: Option<ProcessStatus> = None;
@@ -63,26 +90,8 @@ pub fn spawn(app: AppHandle) {
             let (phase, changed) = launch::poll(&mut active.session, processes);
 
             if phase == LaunchPhase::Finished {
-                let outcome = match launch::finish(&state.paths, &active.session) {
-                    Ok(o) => Some(o),
-                    Err(err) => {
-                        // A file still in use, say: the session stays, so this is tried again.
-                        tracing::warn!("could not put the player's own folders back yet: {err}");
-                        continue;
-                    }
-                };
-                {
-                    let mut guard = state.session.lock().expect("session lock");
-                    if guard.as_ref().is_some_and(|s| s.session.started_at == active.session.started_at) {
-                        *guard = None;
-                    }
-                }
-                let _ = app.emit("launch-state", LaunchStateEvent { session: None, restored: outcome });
-                if let Some(w) = app.get_webview_window("main")
-                    && w.is_minimized().unwrap_or(false)
-                {
-                    let _ = w.unminimize();
-                }
+                // If it can't end yet, the session stays, so this is tried again.
+                end(&app, active.session.started_at);
                 continue;
             }
 

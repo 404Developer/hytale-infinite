@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { ChevronDown, FolderPlus, Gamepad2, Hourglass, Package, Settings } from "lucide-react";
+import { misfitLabel, misfitTitle } from "../lib/modFit";
 import { useLauncher } from "../lib/store";
 import { VANILLA, type InstanceSummary } from "../lib/types";
 import { Avatar, Spinner, useClickOutside } from "./ui";
@@ -175,7 +176,7 @@ function PlayButton() {
 }
 
 function VersionLine() {
-  const { env, targetInstance, updates, setPanel } = useLauncher();
+  const { env, targetInstance, updates, modFit, setPanel } = useLauncher();
   if (!env) return <div className="version-line">&nbsp;</div>;
   const update = targetInstance && updates.find((u) => u.instanceId === targetInstance.id);
   return (
@@ -193,6 +194,18 @@ function VersionLine() {
         <>
           <span className="sep">·</span>
           <span className="warn-text">{targetInstance.missingModCount} missing</span>
+        </>
+      )}
+      {targetInstance && modFit && modFit.misfits.length > 0 && (
+        <>
+          <span className="sep">·</span>
+          <button
+            className="linkish warn"
+            title={`${misfitTitle(modFit)}. You have Hytale ${modFit.game}.`}
+            onClick={() => setPanel({ kind: "instance", id: targetInstance.id })}
+          >
+            {misfitLabel(modFit)}
+          </button>
         </>
       )}
       {update && (

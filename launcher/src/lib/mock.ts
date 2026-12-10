@@ -27,6 +27,29 @@ let settings: T.Settings = {
 
 let session: T.SessionView | null = null;
 
+// Previews of Hytale outgrowing the mods: `?hytale=0.8.0` has it happen before the launcher opens,
+// `?hytale=0.8.0&late` while it's being launched.
+const preview = new URLSearchParams(location.search);
+const newHytale = preview.get("hytale");
+let game = (!preview.has("late") && newHytale) || "0.7.7";
+const playMisfits: Record<string, T.PlayMisfits> = {};
+
+function modFit(id: string): T.ModFit {
+  const outdated = game === "0.7.7" ? [] : (instanceMods[id] ?? []).filter((m, i) => m.enabled && i % 4 !== 2);
+  return {
+    game,
+    misfits: outdated.slice(0, Number(preview.get("misfits") ?? 99)).map((m) => ({
+      id: m.hytaleId ?? m.fileName,
+      key: m.key,
+      name: m.name,
+      version: m.version,
+      why: "older",
+      detail: "0.7.7",
+    })),
+    play: playMisfits[id] ?? null,
+  };
+}
+
 const modNames: [string, string, boolean, string][] = [
   ["Infinite Core", "Core", true, "Shared systems used by every Infinite mod."],
   ["Questline", "Progression", true, "Chapter-based quest book with rewards."],
@@ -123,7 +146,7 @@ function env(): T.EnvironmentView {
       gameDir: "C:\\Users\\you\\AppData\\Roaming\\Hytale\\install\\release\\package\\game\\latest",
       clientPath: "",
       serverJar: null,
-      version: "0.7.7",
+      version: game,
     },
     installedPatchlines: ["release"],
     processes: { launcherRunning: false, gameRunning: false },
@@ -181,6 +204,16 @@ async function runLaunch(target: string) {
   emit("processes", { launcherRunning: true, gameRunning: false });
   await sleep(3000);
   if (!session) return;
+  if (newHytale && game !== newHytale) {
+    session = { ...session, assist: "updating" };
+    emit("launch-state", { session, restored: null });
+    await sleep(4000);
+    game = newHytale;
+    session = null;
+    emit("launch-state", { session: null, restored: "restored" });
+    emit("launch-again", target);
+    return;
+  }
   session = { ...session, phase: "playing", assist: "off" };
   emit("launch-state", { session, restored: null });
   emit("processes", { launcherRunning: false, gameRunning: true });
@@ -335,6 +368,8 @@ export const mock = {
       }
       case "update_pack":
         await fakeProgress(`update:${(args.request as { id: string }).id}`, "update");
+        instances = instances.map((i) => (i.id === "hytale-infinite" && i.pack ? { ...i, pack: { ...i.pack, version: "0.2.0" } } : i));
+        emit("instances-changed", null);
         return { instanceId: "hytale-infinite", packVersion: "0.2.0", added: ["Sky Isles"], updated: ["Questline"], removed: [], unchanged: 10, keptUserFiles: [], manualDownloads: [], warnings: [] } satisfies T.InstallReport;
       case "check_pack_updates":
         return [{ instanceId: "hytale-infinite", packId: "hytale-infinite", installed: "0.1.0", latest: "0.2.0", url: "https://example.com/hytale-infinite-0.2.0.infpack", sha256: null }] satisfies T.PackUpdate[];
@@ -351,8 +386,18 @@ export const mock = {
         return null;
       case "get_news":
         return [];
+      case "get_mod_fit":
+        return modFit(args.id as string);
+      case "play_misfits":
+        playMisfits[args.id as string] = args.play as T.PlayMisfits;
+        return modFit(args.id as string);
       case "launch": {
         if (session) throw { code: "sessionActive", message: "Hytale is already being launched." };
+        const fit = modFit(args.target as string);
+        if (fit.misfits.length > 0 && !fit.play) {
+          await sleep(700);
+          throw { code: "modsDontFit", message: `These mods aren't made for Hytale ${game}.` };
+        }
         void runLaunch(args.target as string);
         return session;
       }

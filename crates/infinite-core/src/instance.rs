@@ -21,6 +21,7 @@ use crate::fsutil::{
     copy_dir_all, hash_file, move_path, now_unix, read_json, remove_path, sanitize_file_name, slugify,
     write_json_pretty,
 };
+use crate::mod_fit::MisfitChoice;
 use crate::modfile;
 use crate::pack::{ModSource, PackBranding, PackLinks, PackManifest, is_url, is_valid_id, safe_branding_path};
 
@@ -48,6 +49,9 @@ pub struct Instance {
     /// Lets pack updates refresh configs the player never touched while keeping their edits.
     #[serde(default)]
     pub override_files: BTreeMap<String, String>,
+    /// What the player chose to do about mods that aren't made for the installed Hytale.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub misfit_choice: Option<MisfitChoice>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -277,6 +281,7 @@ impl InstanceStore {
             pack: None,
             mods: Vec::new(),
             override_files: BTreeMap::new(),
+            misfit_choice: None,
         };
         self.save(&inst)?;
         Ok(inst)

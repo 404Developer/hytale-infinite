@@ -11,6 +11,8 @@
 - [x] Export any instance as a `.infpack`; `infinite-pack` CLI for pack makers
 - [x] One-click Play: the official launcher is driven out of sight (Windows)
 - [x] Crash-safe: the player's own mods and worlds always come back
+- [x] Hytale updates: get the pack's new version, or ask before playing with mods made for an older
+      Hytale
 - [x] Animated logo and app icon; taskbar progress and a badge while Hytale runs
 - [x] Hytale's window says "Hytale: Infinite", and its main menu plays our animated logo (Windows,
       optional)

@@ -46,7 +46,8 @@ and rewrites that file whenever it starts, so it can't be pointed elsewhere. Eac
 `UserData` folder of its own, and for a play session its **pack folders** (`Mods`, `Saves` and
 `Configs`) stand in for the player's own (`pack_folders.rs`):
 
-1. **Check.** The game must not be running and no other session may be on.
+1. **Check.** The game must not be running and no other session may be on. The instance's mods are
+   checked against the installed Hytale (see *When Hytale updates*).
 2. **Record.** Write `state/launch-session.json` first, so whatever happens next can be undone.
 3. **Link.** In the game's `UserData`, move the player's `Mods`, `Saves` and `Configs` into
    `Parked by Hytale Infinite` (a rename: nothing is copied or deleted) and put links to the
@@ -72,7 +73,8 @@ and rewrites that file whenever it starts, so it can't be pointed elsewhere. Eac
    - After that the world's choices are the player's: a mod unticked in its settings stays off.
    - A mod new to the instance (a pack update, or one the player added) comes on in every world.
    - A mod turned off in the launcher, or removed, goes off in the worlds that have it on, so none
-     waits for it, and comes back on in those worlds when it returns.
+     waits for it, and comes back on in those worlds when it returns. The same goes for a mod the
+     player leaves out because it isn't made for the installed Hytale.
    - The All mods row (below) is on only in worlds where all of its mods are.
 
    To leave a few mods out of a new world without ticking every other one, each instance with two
@@ -103,6 +105,31 @@ Unmodded Hytale is a launch target too: it plays with the player's own folders.
 This stays within the EULA: the official launcher still installs, updates and signs in, and it starts
 the game itself. Hytale: Infinite only presses its buttons, as a player would, and never sees an
 account token.
+
+## When Hytale updates
+
+A mod's manifest says which versions of Hytale it's made for (`"ServerVersion": "^0.8.0"`). Hytale
+loads a mod made for another version all the same, with no more than a line in its log, and the mod
+then breaks on whatever Hytale changed: with mods made for 0.7.7, using a machine in 0.8.0 threw the
+player out of their world. So the launcher looks first (`infinite_core::mod_fit`). It reads the
+versions the way Hytale does; a mod that doesn't say which it's made for always fits.
+
+1. **Get newer ones.** When one of a pack's mods doesn't fit, the launcher looks for a newer version
+   of the pack in the pack lists, for 10 seconds at most, and installs it without asking. It doesn't
+   if one of the pack's files isn't the one it installed: someone is working on that mod.
+2. **Ask.** If some mods still don't fit, the launch stops with `modsDontFit` and the UI asks
+   whether to play with them anyway or without them. The answer is kept in `instance.json`
+   (`misfitChoice`) until Hytale's version changes or another mod doesn't fit, and can be changed on
+   the instance's Mods tab.
+3. **Leave out.** Mods left out stay in the `Mods` folder but go off in every world, together with
+   the mods that need them, until they fit again. What was built with them stays: Hytale keeps
+   blocks and items it doesn't know as they were. (Tested with Hytale 0.8.0: a world with all of our
+   machines and a chest of our items, saved without the mods, then opened with them again.)
+
+The official launcher may update Hytale on the way to starting it, so `autoplay.rs` looks again
+right before it presses Play. If there's something to ask, it doesn't press it: it closes the
+official launcher, ends the session and sends the UI `launch-again`, which launches the same target
+from the top.
 
 ## Hytale's window and menu (Windows)
 
@@ -160,6 +187,9 @@ the game as it is (and undo changes an interrupted session left behind):
     └── disabled-mods\             mods that are OFF (moved out of Mods)
 ```
 
+`HYTALE_INFINITE_DATA` in the environment names another folder to use instead, to try a launcher
+out away from your own instances.
+
 Turning a mod off moves its file from `UserData\Mods` to `disabled-mods`, so the game never sees it.
 Mod keys are `pack:<mod id>` (pack mods), `cf:<project id>` (added from CurseForge) and
 `local:<file name>` (added from disk).
@@ -186,18 +216,21 @@ links to each file's page and imports the files from Downloads/Desktop (matched 
 ## The app (`launcher/src-tauri`)
 
 - `commands.rs`: the API the UI calls (`invoke`). Errors are `{ code, message }`; the UI uses `code`
-  for flows like *gameNotInstalled* or *missingMods*.
+  for flows like *gameNotInstalled*, *missingMods* or *modsDontFit*.
 - `state.rs`: shared state, a per-instance operation lock (operations on one instance never overlap),
   and progress events throttled to 10 per second.
 - `watcher.rs`: the 2-second loop that tracks the session and the Hytale processes.
 - `autoplay.rs` (Windows): drives the official launcher out of sight for one-click Play.
+- `mod_fit.rs`: mods that aren't made for the installed Hytale (see *When Hytale updates*).
 - `game_window.rs` (Windows): retitles the game's window, and builds our logo into its main and
   pause menus and our note into its Mods tab, while the official pack runs (see above).
 - `world_mods.rs`: writes an instance's All mods row and sets its mods up in its worlds before the
   game starts, then in worlds made or changed while it runs (see *How launching works*).
-- Events to the UI: `progress`, `launch-state`, `processes`, `instances-changed`, `open-pack-file`
-  (a `.infpack` opened while the app runs), `close-blocked`.
+- Events to the UI: `progress`, `launch-state`, `launch-again`, `processes`, `instances-changed`,
+  `open-pack-file` (a `.infpack` opened while the app runs), `close-blocked`.
 - Single instance: opening a `.infpack` while the app runs hands it to the open window.
+- The program is called `infinite-launcher.exe`. As `hytale-infinite.exe` it was taken for the
+  running game by the official launcher, which then wouldn't update Hytale.
 
 ## The UI (`launcher/src`)
 
@@ -222,7 +255,7 @@ links to each file's page and imports the files from Downloads/Desktop (matched 
   and updates. Framed things have cut corners instead of rounded ones, controls are solid rather
   than frosted, and titles are set in Lilita One.
 - `lib/taskbar.ts`: the taskbar button's progress bar (downloads, launching), a flash when the
-  official launcher needs the player, and a badge while Hytale runs.
+  player is needed, and a badge while Hytale runs.
 - `panels/`: the mod manager (mods / CurseForge / instance settings), modpacks, export and settings.
 
 ## Testing

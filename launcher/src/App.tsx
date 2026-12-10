@@ -27,7 +27,7 @@ export default function App() {
 function Shell() {
   const { panel, targetInstance, accent, accentAlt, launchProblem, progress, session, launching } = useLauncher();
   const covered = panel !== null || launchProblem !== null;
-  useTaskbar(progress, session, launching);
+  useTaskbar(progress, session, launching, launchProblem !== null);
 
   return (
     <div className={`app ${inTauri ? "" : "preview-frame"}`}>

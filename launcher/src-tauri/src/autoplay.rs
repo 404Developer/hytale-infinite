@@ -7,19 +7,27 @@
 //! brought on screen and the session card says why; after signing in, PLAY is still pressed for
 //! them. An official launcher that was already open is used as it is, or started afresh if it's
 //! on a page without PLAY. See `infinite_core::official_launcher` for how the window is driven.
+//!
+//! The official launcher may have just updated Hytale. If the mods about to play aren't made for
+//! that version, PLAY isn't pressed: the launch starts over instead (see `mod_fit.rs`).
 
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use infinite_core::hytale;
+use infinite_core::launch::VANILLA_TARGET;
+use infinite_core::mod_fit::Game;
 use infinite_core::official_launcher::{self, Automation, LauncherView, LauncherWindow, MainButton, Tucked};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::commands::{LaunchStateEvent, SessionView};
 use crate::state::{AppState, Assist};
+use crate::{mod_fit, watcher, world_mods};
 
 const TICK: Duration = Duration::from_millis(400);
+/// How often to look at the official launcher once it's in the player's hands.
+const HANDED_TICK: Duration = Duration::from_secs(2);
 /// How long the official launcher may take to open its window.
 const WINDOW_TIMEOUT: Duration = Duration::from_secs(45);
 /// How long it may show something we don't recognise before the player is asked to look.
@@ -86,6 +94,7 @@ fn run(app: &AppHandle, session: u64, automation: &Automation, mut restart_with:
     let mut pressed_at: Option<Instant> = None;
     let mut presses = 0u32;
     let mut game_seen: Option<Instant> = None;
+    let mut looked_at = Instant::now();
 
     loop {
         thread::sleep(TICK);
@@ -143,6 +152,13 @@ fn run(app: &AppHandle, session: u64, automation: &Automation, mut restart_with:
             tucked = matches!(stage, Stage::Opening | Stage::Pressed | Stage::Updating).then(|| w.tuck_away());
         }
         if stage == Stage::Handed {
+            // The player may be updating Hytale there by hand.
+            if looked_at.elapsed() > HANDED_TICK {
+                looked_at = Instant::now();
+                if automation.read(w).view == LauncherView::Main(MainButton::Play) && !can_go_ahead(app, session) {
+                    return start_over(app, session, w, None);
+                }
+            }
             continue;
         }
 
@@ -158,6 +174,9 @@ fn run(app: &AppHandle, session: u64, automation: &Automation, mut restart_with:
                     Stage::Pressed => presses < 2 && pressed_at.is_some_and(|t| t.elapsed() > REPRESS_AFTER),
                     Stage::Handed => false,
                 };
+                if press && presses == 0 && !can_go_ahead(app, session) {
+                    return start_over(app, session, w, tucked.take());
+                }
                 if press {
                     match screen.press_main() {
                         Ok(true) => {
@@ -230,16 +249,60 @@ fn run(app: &AppHandle, session: u64, automation: &Automation, mut restart_with:
     }
 }
 
-/// Close the official launcher and start it again out of sight, on its home screen.
-fn restart(window: LauncherWindow, tucked: Option<Tucked>, path: &Path) {
+/// Close the official launcher and wait for it to be gone.
+fn close(window: LauncherWindow, tucked: Option<Tucked>) -> bool {
     window.close(tucked);
     let deadline = Instant::now() + Duration::from_secs(10);
     while hytale::process_status().launcher_running {
         if Instant::now() > deadline {
-            tracing::warn!("the Hytale Launcher didn't close to be restarted");
-            return;
+            tracing::warn!("the Hytale Launcher didn't close");
+            return false;
         }
         thread::sleep(Duration::from_millis(250));
+    }
+    true
+}
+
+/// The Hytale that's about to play may be newer than at launch. Whether session `session` can go
+/// ahead with it: if not, its instance has mods that aren't made for it, which the player doesn't
+/// know yet.
+fn can_go_ahead(app: &AppHandle, session: u64) -> bool {
+    let state = app.state::<AppState>();
+    let Some(active) = state.active_session().filter(|a| a.session.started_at == session) else { return true };
+    if active.session.target == VANILLA_TARGET {
+        return true;
+    }
+    let (Ok(inst), Some(game)) = (state.store.load(&active.session.target), state.game_version()) else { return true };
+    if mod_fit::ensure_settled(&state, &inst, Game::Exactly(&game)).is_err() {
+        return false;
+    }
+    // The All mods row says which Hytale it's for.
+    world_mods::write_row(&state, &inst, Some(&game));
+    true
+}
+
+/// When it can't: rather than start the game, end the session and have the UI launch again. That
+/// gets newer mods, or asks the player what to do.
+fn start_over(app: &AppHandle, session: u64, window: LauncherWindow, tucked: Option<Tucked>) {
+    let Some(active) = app.state::<AppState>().active_session().filter(|a| a.session.started_at == session) else {
+        return;
+    };
+    tracing::info!("some mods of {} aren't made for the Hytale that's installed now", active.session.target);
+    close(window, tucked);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !watcher::end(app, session) {
+        if Instant::now() > deadline {
+            return;
+        }
+        thread::sleep(Duration::from_millis(500));
+    }
+    let _ = app.emit("launch-again", active.session.target);
+}
+
+/// Close the official launcher and start it again out of sight, on its home screen.
+fn restart(window: LauncherWindow, tucked: Option<Tucked>, path: &Path) {
+    if !close(window, tucked) {
+        return;
     }
     if let Err(err) = official_launcher::spawn_hidden(path) {
         tracing::warn!("could not start the Hytale Launcher again: {err}");

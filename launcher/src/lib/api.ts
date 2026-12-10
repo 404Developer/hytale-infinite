@@ -67,7 +67,10 @@ export const api = {
   buildPackArchive: () => call<T.BuiltArchive | null>("build_pack_archive"),
 
   getNews: (url: string) => call<T.NewsItem[]>("get_news", { url }),
-  launch: (target: string, force?: boolean) => call<T.SessionView>("launch", { target, force: force ?? null }),
+  getModFit: (id: string) => call<T.ModFit>("get_mod_fit", { id }),
+  playMisfits: (id: string, play: T.PlayMisfits) => call<T.ModFit>("play_misfits", { id, play }),
+  launch: (target: string, options: T.LaunchOptions = {}) =>
+    call<T.SessionView>("launch", { target, force: options.force ?? null, upToDate: options.upToDate ?? null }),
   showOfficialLauncher: () => call<null>("show_official_launcher"),
 };
 

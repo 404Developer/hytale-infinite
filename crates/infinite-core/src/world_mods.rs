@@ -20,7 +20,10 @@
 //!    world.
 //! 4. **A mod turned off in the launcher, or removed,** goes off in the worlds that have it on, so
 //!    none waits for a mod that isn't there, and comes back on in those worlds when it returns.
-//! 5. **The All mods row runs only with all of its mods.** With one of them off, Hytale's server
+//! 5. **A mod that isn't made for the installed Hytale,** and that the player chose to leave out
+//!    until it is ([`crate::mod_fit`]), goes off in every world, and comes on again when it fits:
+//!    everywhere but where the player had turned it off themselves.
+//! 6. **The All mods row runs only with all of its mods.** With one of them off, Hytale's server
 //!    wouldn't start, so the row goes off in such a world (Hytale's screens do the same).
 //!
 //! The rules run on every world before the game starts ([`Keeper::apply_all`]), and while it runs on
@@ -48,12 +51,14 @@ const RECORD_FORMAT_VERSION: u32 = 1;
 const MODS_KEY: &str = "Mods";
 const ENABLED_KEY: &str = "Enabled";
 
-/// The mods an instance runs (`on`) and the ones turned off in the launcher (`off`), by Hytale id
-/// (`Group:Name`). The All mods row is neither.
+/// The mods an instance runs (`on`), the ones turned off in the launcher (`off`) and the ones left
+/// out until they fit the installed Hytale (`waiting`), by Hytale id (`Group:Name`). The All mods
+/// row is none of these.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ModSwitches {
     pub on: BTreeSet<String>,
     pub off: BTreeSet<String>,
+    pub waiting: BTreeSet<String>,
     /// The instance has the All mods row ([`crate::all_mods`]).
     pub all_mods_row: bool,
 }
@@ -64,11 +69,17 @@ impl ModSwitches {
     pub fn from_folders(mods_dir: &Path, disabled_dir: &Path) -> Self {
         let on = ids_in(mods_dir);
         let off = ids_in(disabled_dir).into_iter().filter(|id| !on.contains(id)).collect();
-        Self { on, off, all_mods_row: all_mods::is_installed(mods_dir) }
+        Self { on, off, waiting: BTreeSet::new(), all_mods_row: all_mods::is_installed(mods_dir) }
+    }
+
+    /// The same, with `mods` left out of the worlds until they fit the installed Hytale.
+    pub fn leaving_out(mut self, mods: &BTreeSet<String>) -> Self {
+        let (waiting, on) = std::mem::take(&mut self.on).into_iter().partition(|id| mods.contains(id));
+        Self { on, waiting, ..self }
     }
 
     pub fn is_empty(&self) -> bool {
-        self.on.is_empty() && self.off.is_empty()
+        self.on.is_empty() && self.off.is_empty() && self.waiting.is_empty()
     }
 }
 
@@ -181,13 +192,16 @@ fn apply_rules(mods: &mut Map<String, Value>, switches: &ModSwitches, state: &mu
         state.set_up.insert(id);
     }
     // 4. No longer in the instance: off where it's on, so the world doesn't wait for it.
-    for id in state.set_up.difference(&switches.on).cloned().collect::<Vec<_>>() {
+    // 5. Left out until it fits Hytale: the same. One the world hasn't got yet isn't set up here
+    //    until then, so it's new to this world when it fits, and comes on by rule 3.
+    let gone = state.set_up.difference(&switches.on).chain(&switches.waiting);
+    for id in gone.cloned().collect::<BTreeSet<_>>() {
         if is_on(mods, &id) {
             changed |= set_enabled(mods, &id, false);
             state.parked.insert(id);
         }
     }
-    // 5. The All mods row only with every one of its mods, and only where the instance has it.
+    // 6. The All mods row only with every one of its mods, and only where the instance has it.
     if is_on(mods, all_mods::ID) && !(switches.all_mods_row && switches.on.iter().all(|id| is_on(mods, id))) {
         changed |= set_enabled(mods, all_mods::ID, false);
     }
@@ -344,7 +358,7 @@ mod tests {
         ModSwitches {
             on: on.iter().map(|s| s.to_string()).collect(),
             off: off.iter().map(|s| s.to_string()).collect(),
-            all_mods_row: false,
+            ..Default::default()
         }
     }
 
@@ -492,6 +506,58 @@ mod tests {
         assert_eq!(enabled(&config, KINETIC), Some(true));
         assert_eq!(enabled(&config, CIRCUITRY), Some(false));
         assert!(state.unwrap().parked.is_empty());
+    }
+
+    #[test]
+    fn mods_that_do_not_fit_hytale_wait_until_they_do() {
+        let dir = tempfile::tempdir().unwrap();
+        let saves = dir.path().join("Saves");
+        let record = dir.path().join(RECORD_FILE);
+        let every = switches(&[API, KINETIC, CIRCUITRY], &[]);
+        let keeper = |switches: &ModSwitches| Keeper::new(saves.clone(), record.clone(), switches.clone());
+
+        // The player turned Circuitry off in this world, after it was set up.
+        let old = world(&saves, "Old", json!({}));
+        assert_eq!(keeper(&every).apply_all().worlds.len(), 1);
+        world(
+            &saves,
+            "Old",
+            json!({ API: { "Enabled": true }, KINETIC: { "Enabled": true }, CIRCUITRY: { "Enabled": false } }),
+        );
+
+        // Hytale changes, and neither Kinetic nor Circuitry fits it any more.
+        let some = every.clone().leaving_out(&set(&[KINETIC, CIRCUITRY, "Not:Here"]));
+        assert_eq!((some.on.clone(), some.waiting.clone()), (set(&[API]), set(&[CIRCUITRY, KINETIC])));
+        keeper(&some).apply_all();
+        assert_eq!(enabled(&old, API), Some(true));
+        assert_eq!(enabled(&old, KINETIC), Some(false));
+        assert_eq!(enabled(&old, CIRCUITRY), Some(false));
+
+        // Worlds made meanwhile don't get them, even ticked by hand.
+        let new = world(&saves, "New", json!({ API: { "Enabled": false } }));
+        let ticked = world(&saves, "Ticked", json!({ KINETIC: { "Enabled": true } }));
+        keeper(&some).apply_all();
+        assert_eq!((enabled(&new, API), enabled(&new, KINETIC)), (Some(true), None));
+        assert_eq!((enabled(&ticked, API), enabled(&ticked, KINETIC)), (Some(true), Some(false)));
+
+        // They're updated: on everywhere again, but where the player turned one off.
+        keeper(&every).apply_all();
+        assert_eq!((enabled(&old, KINETIC), enabled(&old, CIRCUITRY)), (Some(true), Some(false)));
+        assert_eq!((enabled(&new, KINETIC), enabled(&new, CIRCUITRY)), (Some(true), Some(true)));
+        assert_eq!((enabled(&ticked, KINETIC), enabled(&ticked, CIRCUITRY)), (Some(true), Some(true)));
+
+        // The same when none of the mods fit.
+        let none = every.clone().leaving_out(&set(&[API, KINETIC, CIRCUITRY]));
+        assert!(none.on.is_empty() && !none.is_empty());
+        keeper(&none).apply_all();
+        for config in [&old, &new, &ticked] {
+            assert_eq!((enabled(config, API), enabled(config, KINETIC)), (Some(false), Some(false)));
+        }
+        keeper(&every).apply_all();
+        for config in [&old, &new, &ticked] {
+            assert_eq!((enabled(config, API), enabled(config, KINETIC)), (Some(true), Some(true)));
+        }
+        assert_eq!(enabled(&old, CIRCUITRY), Some(false), "still the player's choice");
     }
 
     #[test]

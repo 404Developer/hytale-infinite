@@ -78,6 +78,11 @@ impl AppState {
         hytale::detect(s.hytale_data_dir.as_deref(), s.official_launcher_path.as_deref())
     }
 
+    /// The installed Hytale's version, if it can be told.
+    pub fn game_version(&self) -> Option<String> {
+        hytale::installed_game(self.settings().hytale_data_dir.as_deref())?.version
+    }
+
     pub fn curseforge(&self) -> Option<CurseForge> {
         self.settings().curseforge_key().map(|key| CurseForge::new(self.http.clone(), key))
     }

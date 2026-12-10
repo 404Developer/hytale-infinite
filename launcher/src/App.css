@@ -1160,6 +1160,10 @@ h3 {
   color: var(--accent-2);
 }
 
+.linkish.warn {
+  color: var(--warn);
+}
+
 .input {
   width: 100%;
   height: 34px;
@@ -1882,6 +1886,39 @@ textarea.input {
 
 .export-panel h3 {
   margin-top: 10px;
+}
+
+.misfit-list {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  max-height: 190px;
+  overflow-y: auto;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+}
+
+.misfit {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+
+.misfit + .misfit {
+  border-top: 1px solid var(--line);
+}
+
+.misfit-name {
+  font-weight: 800;
+}
+
+.misfit-reason {
+  margin-left: auto;
+  white-space: nowrap;
+  font-weight: 700;
+  color: var(--warn);
 }
 
 .manual-list {

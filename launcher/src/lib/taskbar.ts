@@ -63,9 +63,14 @@ function playingBadge(): Promise<Image> {
 
 /**
  * The launcher's taskbar button: a progress bar for downloads and launching, a flash when the
- * Hytale Launcher needs the player, and a badge while Hytale runs.
+ * player is needed (`asking`, or the Hytale Launcher needs them), and a badge while Hytale runs.
  */
-export function useTaskbar(progress: Record<string, T.ProgressUpdate>, session: T.SessionView | null, launching: boolean) {
+export function useTaskbar(
+  progress: Record<string, T.ProgressUpdate>,
+  session: T.SessionView | null,
+  launching: boolean,
+  asking: boolean,
+) {
   const bar = progressBar(progress, session, launching);
   const barKey = `${bar.status}:${bar.progress ?? ""}`;
   useEffect(() => {
@@ -76,7 +81,7 @@ export function useTaskbar(progress: Record<string, T.ProgressUpdate>, session: 
       .catch(() => {});
   }, [barKey]);
 
-  const attention = needsPlayer(session);
+  const attention = asking || needsPlayer(session);
   useEffect(() => {
     if (inTauri && attention) getCurrentWindow().requestUserAttention(UserAttentionType.Informational).catch(() => {});
   }, [attention]);
