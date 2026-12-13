@@ -151,6 +151,10 @@ fn run(app: &AppHandle, session: u64, automation: &Automation, mut restart_with:
             understood_at = Instant::now();
             tucked = matches!(stage, Stage::Opening | Stage::Pressed | Stage::Updating).then(|| w.tuck_away());
         }
+        if tucked.is_some() && matches!(stage, Stage::Opening | Stage::Updating) && w.keep_tucked() {
+            // We started it hidden, so it hid itself again when its page loaded.
+            tracing::debug!("the Hytale Launcher hid itself; tucked it away again");
+        }
         if stage == Stage::Handed {
             // The player may be updating Hytale there by hand.
             if looked_at.elapsed() > HANDED_TICK {

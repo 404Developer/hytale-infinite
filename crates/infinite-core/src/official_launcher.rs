@@ -239,7 +239,32 @@ mod win {
                 }
                 let r = self.rect();
                 let ex_style = GetWindowLongPtrW(h, GWL_EXSTYLE);
-                let tucked = Tucked { x: r.left, y: r.top, ex_style };
+                self.tuck(ex_style);
+                Tucked { x: r.left, y: r.top, ex_style }
+            }
+        }
+
+        /// Tuck it away again if it has hidden itself, and say whether it had. Started hidden, it
+        /// hides itself once more when its page has loaded, which can be after we tucked it away;
+        /// a hidden window shows no page to read. A minimized one is left be: shown again, it
+        /// would come back where it was, on screen.
+        pub fn keep_tucked(self) -> bool {
+            let h = self.hwnd();
+            // SAFETY: plain window calls on the launcher's top-level window.
+            unsafe {
+                if IsWindowVisible(h).as_bool() || IsIconic(h).as_bool() {
+                    return false;
+                }
+                self.tuck(GetWindowLongPtrW(h, GWL_EXSTYLE));
+            }
+            true
+        }
+
+        /// Off screen, shown, without a taskbar button and without taking focus.
+        fn tuck(self, ex_style: isize) {
+            let h = self.hwnd();
+            // SAFETY: plain window calls on the launcher's top-level window.
+            unsafe {
                 let _ = ShowWindow(h, SW_HIDE);
                 SetWindowLongPtrW(
                     h,
@@ -249,7 +274,6 @@ mod win {
                 let _ =
                     SetWindowPos(h, None, OUT_OF_SIGHT, OUT_OF_SIGHT, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
                 let _ = ShowWindow(h, SW_SHOWNOACTIVATE);
-                tucked
             }
         }
 
@@ -385,6 +409,88 @@ mod win {
                 invoke.Invoke().map_err(win_err)?;
             }
             Ok(true)
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DestroyWindow, SW_MINIMIZE, WINDOW_EX_STYLE, WS_OVERLAPPEDWINDOW,
+        };
+        use windows::core::w;
+
+        use super::*;
+
+        /// A hidden window of our own, standing in for the official launcher's.
+        struct StandIn(LauncherWindow);
+
+        impl StandIn {
+            fn new() -> Self {
+                // SAFETY: a top-level window of a built-in class, with no parent, menu or data.
+                let h = unsafe {
+                    CreateWindowExW(
+                        WINDOW_EX_STYLE(0),
+                        w!("STATIC"),
+                        w!("stand-in"),
+                        WS_OVERLAPPEDWINDOW,
+                        100,
+                        100,
+                        400,
+                        300,
+                        None,
+                        None,
+                        None,
+                        None,
+                    )
+                }
+                .expect("a window");
+                Self(LauncherWindow(h.0 as isize))
+            }
+        }
+
+        impl Drop for StandIn {
+            fn drop(&mut self) {
+                // SAFETY: destroyed on the thread that made it.
+                let _ = unsafe { DestroyWindow(self.0.hwnd()) };
+            }
+        }
+
+        #[test]
+        fn a_window_that_hides_itself_is_tucked_away_again() {
+            let stand_in = StandIn::new();
+            let w = stand_in.0;
+            let tucked = w.tuck_away();
+            assert!(w.is_open() && w.is_out_of_sight());
+            assert!(!w.keep_tucked(), "nothing to do while it shows");
+
+            // As the official launcher does when its page has loaded: it hides itself, and may
+            // move back on screen meanwhile.
+            // SAFETY: plain window calls on our own window.
+            unsafe {
+                let _ = ShowWindow(w.hwnd(), SW_HIDE);
+                let _ = SetWindowPos(w.hwnd(), None, 100, 100, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+            assert!(w.keep_tucked());
+            assert!(w.is_open() && w.is_out_of_sight());
+            // SAFETY: a plain window query.
+            let ex_style = unsafe { GetWindowLongPtrW(w.hwnd(), GWL_EXSTYLE) };
+            assert_ne!(ex_style & WS_EX_TOOLWINDOW.0 as isize, 0, "still no taskbar button");
+            assert_eq!((tucked.x, tucked.y), (100, 100), "where it goes back to is kept");
+        }
+
+        #[test]
+        fn a_minimized_window_is_left_be() {
+            let stand_in = StandIn::new();
+            let w = stand_in.0;
+            w.tuck_away();
+            // SAFETY: plain window calls on our own window.
+            unsafe {
+                let _ = ShowWindow(w.hwnd(), SW_MINIMIZE);
+                let _ = ShowWindow(w.hwnd(), SW_HIDE);
+            }
+            assert!(!w.keep_tucked());
+            // SAFETY: a plain window query.
+            assert!(!unsafe { IsWindowVisible(w.hwnd()) }.as_bool());
         }
     }
 }
