@@ -3,7 +3,7 @@
   "formatVersion": 1,
   "id": "hytale-infinite",
   "name": "Hytale: Infinite",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "summary": "The official Hytale: Infinite pack: tech, magic, exploration and quests. Early days: it starts with the Infinite mods, Kinetic and Circuitry.",
   "description": "A big, everything-included modpack for Hytale in the spirit of the classic kitchen-sink packs, with hand-tuned configs and quests tying it together. Optional mods can be switched off in the launcher.",
   "authors": [
@@ -31,30 +31,30 @@
       "description": "The shared standard every Infinite mod builds on: rotation networks, energy, items, machine recipes, the Probe and the Wrench.",
       "source": {
         "type": "url",
-        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.3.0/Infinite-API-0.3.0.jar",
-        "fileName": "Infinite-API-0.3.0.jar"
+        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.4.0/Infinite-API-0.4.0.jar",
+        "fileName": "Infinite-API-0.4.0.jar"
       },
       "hashes": {
-        "sha1": "f212c9966993baef688ac0d1f227b9cec2e759e4",
-        "sha256": "a2df895070538c46d0177b9458243b11298635cfa0bd4e2fdb858e93590c107b"
+        "sha1": "6e339fe3f3e61e9f50802e5e9f28576e9b4aa4c8",
+        "sha256": "951bfb15a329d06dfec2dbf40e173ea28d43ebdd2fdfb551ab1d677f7fe20941"
       },
-      "size": 319452
+      "size": 355363
     },
     {
       "id": "kinetic",
       "name": "Kinetic",
       "category": "Infinite",
-      "description": "Mechanical power: shafts and cogwheels carry rotation from water wheels, cranks and motors to millstones, presses and dynamos.",
+      "description": "Mechanical power: shafts and cogwheels carry rotation from water wheels, windmills, cranks and motors to millstones, presses, mixers, fans, belts and dynamos.",
       "source": {
         "type": "url",
-        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.3.0/Infinite-Kinetic-0.3.0.jar",
-        "fileName": "Infinite-Kinetic-0.3.0.jar"
+        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.4.0/Infinite-Kinetic-0.4.0.jar",
+        "fileName": "Infinite-Kinetic-0.4.0.jar"
       },
       "hashes": {
-        "sha1": "8cbc6bef0f3dfb03326f4cb5fccc6bd231c0743a",
-        "sha256": "2c7cb620982b52d9dbdb370e7b3297ff1ec390fe082e2904977d718cb35ca812"
+        "sha1": "42151635a430905bafc44c7c5335df3740afdcd3",
+        "sha256": "d8478fbf192730835e7834736a731b25702803e7dceaf5ea12f8b118d7cac159"
       },
-      "size": 1602426
+      "size": 2840673
     },
     {
       "id": "circuitry",
@@ -63,14 +63,14 @@
       "description": "Electric industry: generators, batteries and cables power machines, some of them built from parts.",
       "source": {
         "type": "url",
-        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.3.0/Infinite-Circuitry-0.3.0.jar",
-        "fileName": "Infinite-Circuitry-0.3.0.jar"
+        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.4.0/Infinite-Circuitry-0.4.0.jar",
+        "fileName": "Infinite-Circuitry-0.4.0.jar"
       },
       "hashes": {
-        "sha1": "3177a95997056000a97e511bbbeca3d71d290df8",
-        "sha256": "9ed463c2b44505d84f5dae3bb3dc6dda74727962a000b05460f62c832a266b90"
+        "sha1": "8975a7f11348bb47db7f585c53e83ab22f4b7aa6",
+        "sha256": "6a050f7523ca8894b1667b98909671045682ef6c88371fc6f30318c88aea3b84"
       },
-      "size": 1147587
+      "size": 1147689
     }
   ]
 }
