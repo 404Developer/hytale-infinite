@@ -5,7 +5,7 @@
     {
       "id": "hytale-infinite",
       "name": "Hytale: Infinite",
-      "summary": "The official pack: tech, magic, exploration and quests. Early days: it starts with Kinetic and Circuitry.",
+      "summary": "Build factories, run railways and automate your world with Kinetic, Circuitry and Signals.",
       "authors": [
         "Hytale: Infinite team"
       ],
@@ -13,10 +13,10 @@
         "official",
         "kitchen sink"
       ],
-      "version": "0.0.5",
+      "version": "0.0.6",
       "url": "../packs/hytale-infinite/pack.json",
       "website": "https://github.com/404Developer/hytale-infinite",
-      "modCount": 3
+      "modCount": 4
     }
   ]
 }
