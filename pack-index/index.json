@@ -5,7 +5,7 @@
     {
       "id": "hytale-infinite",
       "name": "Hytale: Infinite",
-      "summary": "Build factories, run railways and automate your world with Kinetic, Circuitry and Signals.",
+      "summary": "Build moving factories, run freight trains and power automated workshops with fission reactors.",
       "authors": [
         "Hytale: Infinite team"
       ],
@@ -13,7 +13,7 @@
         "official",
         "kitchen sink"
       ],
-      "version": "0.0.6",
+      "version": "0.0.7",
       "url": "../packs/hytale-infinite/pack.json",
       "website": "https://github.com/404Developer/hytale-infinite",
       "modCount": 4
