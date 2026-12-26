@@ -3,7 +3,7 @@
   "formatVersion": 1,
   "id": "hytale-infinite",
   "name": "Hytale: Infinite",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "summary": "Build moving factories, run freight trains and power automated workshops with fission reactors.",
   "description": "The official Hytale: Infinite pack brings Kinetic, Circuitry and Signals together. Build rail networks and moving machines, generate power in custom reactors, and control production with sensors and logic circuits.",
   "authors": [
@@ -31,14 +31,14 @@
       "description": "Shared tools and systems for rotation, power, signals, machine assembly and automation. Required by Kinetic, Circuitry and Signals.",
       "source": {
         "type": "url",
-        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.6.0/Infinite-API-0.6.0.jar",
-        "fileName": "Infinite-API-0.6.0.jar"
+        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.7.0/Infinite-API-0.7.0.jar",
+        "fileName": "Infinite-API-0.7.0.jar"
       },
       "hashes": {
-        "sha1": "5e50a2c469f59bf1b947ee02bdcd17788237e38d",
-        "sha256": "739188154b3e53b06374ce6a68f04c5f97ad9b8ccec9b0c1b464b65668d9dade"
+        "sha1": "0d78a25cd41daf15b2b46415dd82cf2e222c8e97",
+        "sha256": "645464dbdbbf3d9eebab59871295a5c5f15fe03b29e158daa6c66d669fca4315"
       },
-      "size": 895643
+      "size": 911518
     },
     {
       "id": "kinetic",
@@ -47,14 +47,14 @@
       "description": "Build moving workshops, automate trains and freight, and use blueprints to reproduce your builds.",
       "source": {
         "type": "url",
-        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.6.0/Infinite-Kinetic-0.6.0.jar",
-        "fileName": "Infinite-Kinetic-0.6.0.jar"
+        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.7.0/Infinite-Kinetic-0.7.0.jar",
+        "fileName": "Infinite-Kinetic-0.7.0.jar"
       },
       "hashes": {
-        "sha1": "6aed9fa9da322a6b2ad02f7e427b36ad28f7cda9",
-        "sha256": "0d259d4b5cb39b206ceb053d1074a3be2ff10364b9b3dec6e63591dd88c4e1c6"
+        "sha1": "7c730e6d28c615ddcc6ef7eea964efc81acf25d7",
+        "sha256": "d5a4cd0defcf7a3e141b533b41da4133c3b981880843950897d94679be9e656c"
       },
-      "size": 40161867
+      "size": 40161948
     },
     {
       "id": "circuitry",
@@ -63,14 +63,14 @@
       "description": "Build fission reactors, process ores and oil, automate mining and farming, and upgrade your equipment.",
       "source": {
         "type": "url",
-        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.6.0/Infinite-Circuitry-0.6.0.jar",
-        "fileName": "Infinite-Circuitry-0.6.0.jar"
+        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.7.0/Infinite-Circuitry-0.7.0.jar",
+        "fileName": "Infinite-Circuitry-0.7.0.jar"
       },
       "hashes": {
-        "sha1": "66d7beffcd8aa1120d611e689ac6fc588113a977",
-        "sha256": "72a8fac99e3ddcf9ce9370b68f02cc4d096a50de659196695a6df534547225eb"
+        "sha1": "6c53c4313e0145052ef67a23ac71c2060fd19654",
+        "sha256": "79ff089c9c3e4389c1ca698917755904f461cf529e5657f69b26d42972ea41ea"
       },
-      "size": 23069845
+      "size": 23070032
     },
     {
       "id": "signals",
@@ -79,14 +79,14 @@
       "description": "Control factories with wire, sensors, logic gates, timers and wireless switches. Drive pistons and send items through tubes.",
       "source": {
         "type": "url",
-        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.6.0/Infinite-Signals-0.6.0.jar",
-        "fileName": "Infinite-Signals-0.6.0.jar"
+        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.7.0/Infinite-Signals-0.7.0.jar",
+        "fileName": "Infinite-Signals-0.7.0.jar"
       },
       "hashes": {
-        "sha1": "b85520b1e3affb851fff313fdf923c4dbae19846",
-        "sha256": "ca084e17a66547b71c02e8494c28d772272f98fc807bd782e5c91b13fbd8e0bb"
+        "sha1": "b20381db5f31958fa20f6036543be5f90a3dcfb1",
+        "sha256": "27ccf13d546afd804dbaf8a5068ca6ab3e551d24f47ae918fce6666d04ec8213"
       },
-      "size": 5222895
+      "size": 8803770
     }
   ]
 }
