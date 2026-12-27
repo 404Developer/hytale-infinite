@@ -5,7 +5,7 @@
     {
       "id": "hytale-infinite",
       "name": "Hytale: Infinite",
-      "summary": "Build moving factories, run freight trains and power automated workshops with fission reactors.",
+      "summary": "Grow ores and gems, automate workshops, run freight trains and power factories with fission reactors.",
       "authors": [
         "Hytale: Infinite team"
       ],
@@ -13,10 +13,10 @@
         "official",
         "kitchen sink"
       ],
-      "version": "0.0.8",
+      "version": "0.0.9",
       "url": "../packs/hytale-infinite/pack.json",
       "website": "https://github.com/404Developer/hytale-infinite",
-      "modCount": 4
+      "modCount": 5
     }
   ]
 }
