@@ -3,9 +3,9 @@
   "formatVersion": 1,
   "id": "hytale-infinite",
   "name": "Hytale: Infinite",
-  "version": "0.0.9",
-  "summary": "Grow ores and gems, automate workshops, run freight trains and power factories with fission reactors.",
-  "description": "The official Hytale: Infinite pack brings Kinetic, Circuitry, Signals and Rootstock together. Grow resources, upgrade your gear, build rail networks and moving machines, and control production with sensors and logic circuits.",
+  "version": "0.0.10",
+  "summary": "Program Rovers, grow resources, run freight trains and automate factories with Lua computers and logic circuits.",
+  "description": "Build a connected workshop with Glyph, Kinetic, Circuitry, Signals and Rootstock. Write Lua programs, drive Rovers, display live readings, grow materials and control production with power and rail networks.",
   "authors": [
     "Hytale: Infinite team"
   ],
@@ -28,17 +28,17 @@
       "id": "infinite-api",
       "name": "Infinite API",
       "category": "Infinite",
-      "description": "Shared tools and systems for rotation, power, signals, machine assembly and automation. Required by Kinetic, Circuitry, Signals and Rootstock.",
+      "description": "Shared tools and systems for rotation, power, signals, machine assembly and automation. Required by Kinetic, Circuitry, Signals, Rootstock and Glyph.",
       "source": {
         "type": "url",
-        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.8.0/Infinite-API-0.8.0.jar",
-        "fileName": "Infinite-API-0.8.0.jar"
+        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.9.0/Infinite-API-0.9.0.jar",
+        "fileName": "Infinite-API-0.9.0.jar"
       },
       "hashes": {
-        "sha1": "870460622178e9341f9b81b9c016263ae9971ac6",
-        "sha256": "4e6456e3d4ce7572b9732e0a9515e7fb2e50c66035760cfe509ec4b42680d2fb"
+        "sha1": "e10e0804edf1c4a84ecbc8f57cda588d291838c6",
+        "sha256": "e4ef05634e1c830b4c1c7a815eda7560fe3e814982496816ff14f8701df2abfa"
       },
-      "size": 913896
+      "size": 917825
     },
     {
       "id": "kinetic",
@@ -47,14 +47,14 @@
       "description": "Build moving workshops, automate trains and freight, and use blueprints to reproduce your builds.",
       "source": {
         "type": "url",
-        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.8.0/Infinite-Kinetic-0.8.0.jar",
-        "fileName": "Infinite-Kinetic-0.8.0.jar"
+        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.9.0/Infinite-Kinetic-0.9.0.jar",
+        "fileName": "Infinite-Kinetic-0.9.0.jar"
       },
       "hashes": {
-        "sha1": "d7805ae1d5f7ed9d37d45f2e69e3569bf71d2524",
-        "sha256": "47eedbb86f2beac8b0bbafbbf05c5f661204f93419460f49f5302424562a438a"
+        "sha1": "e02b9480952df645bcbc8b0de010a1bdcb135223",
+        "sha256": "e106a7677e79dfb0e243f0d7041b07110fdac0b9366b19440254c57a55bf0511"
       },
-      "size": 40162750
+      "size": 40162752
     },
     {
       "id": "circuitry",
@@ -63,14 +63,14 @@
       "description": "Build fission reactors, process ores and oil, automate mining and farming, and upgrade your equipment.",
       "source": {
         "type": "url",
-        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.8.0/Infinite-Circuitry-0.8.0.jar",
-        "fileName": "Infinite-Circuitry-0.8.0.jar"
+        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.9.0/Infinite-Circuitry-0.9.0.jar",
+        "fileName": "Infinite-Circuitry-0.9.0.jar"
       },
       "hashes": {
-        "sha1": "a96ab8987150300d2d171b86d0b982052230dc17",
-        "sha256": "7e275d6c9411c865dcccb0e9334d3a43e3ae86a8f16206e65f8a658891d8a98c"
+        "sha1": "bd487ee7229185cb45352d325994e4eeb3423f65",
+        "sha256": "8d4bb493ad407eab7209d32514d43db08fdeb53e220c716425c3fdc74dc35758"
       },
-      "size": 23070087
+      "size": 23070090
     },
     {
       "id": "signals",
@@ -79,14 +79,14 @@
       "description": "Control factories with wire, sensors, logic gates, timers and wireless switches. Drive pistons and send items through tubes.",
       "source": {
         "type": "url",
-        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.8.0/Infinite-Signals-0.8.0.jar",
-        "fileName": "Infinite-Signals-0.8.0.jar"
+        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.9.0/Infinite-Signals-0.9.0.jar",
+        "fileName": "Infinite-Signals-0.9.0.jar"
       },
       "hashes": {
-        "sha1": "d0783e92cbe3ac3fbfe35445d241ba0389b91156",
-        "sha256": "3710472e4b69d0a678065922527176c64cb69e4a5bd1b3d54aa195f0423ba992"
+        "sha1": "8d8371f35c26eda552e107018fd0ec85aeeb90e9",
+        "sha256": "d67b87d30b060d4f8969b90a690b9986b3724f91727b1cf9496bd7836d9973dd"
       },
-      "size": 8803836
+      "size": 8804219
     },
     {
       "id": "rootstock",
@@ -95,14 +95,30 @@
       "description": "Grow crops for metals, gems and creature drops. Craft seeds at the Grafting Bench, automate your harvests and upgrade tools and armor with essence.",
       "source": {
         "type": "url",
-        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.8.0/Infinite-Rootstock-0.8.0.jar",
-        "fileName": "Infinite-Rootstock-0.8.0.jar"
+        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.9.0/Infinite-Rootstock-0.9.0.jar",
+        "fileName": "Infinite-Rootstock-0.9.0.jar"
       },
       "hashes": {
-        "sha1": "5800e9f9037016e240a3c166a50a2143c644054f",
-        "sha256": "14842e851d0ed2b1a67cd2cfd979f4d40ccc4992dbf64dcf55664e1de972701a"
+        "sha1": "82050c772879c6e1a3efd1623b11a87dd610df40",
+        "sha256": "5a33e567cb2e7095999228815e9edf17b42b1aa0790a7cda57a761a6e42fa188"
       },
-      "size": 16468225
+      "size": 16468068
+    },
+    {
+      "id": "glyph",
+      "name": "Glyph",
+      "category": "Infinite",
+      "description": "Write Lua programs on Terminals and Pockets. Send Rovers to mine or farm, link devices by radio or cable, and show live data on Display walls.",
+      "source": {
+        "type": "url",
+        "url": "https://github.com/404Developer/infinite-mods/releases/download/v0.9.0/Infinite-Glyph-0.9.0.jar",
+        "fileName": "Infinite-Glyph-0.9.0.jar"
+      },
+      "hashes": {
+        "sha1": "a1ded751535b1a4db04b6a7d60a49434019e45cd",
+        "sha256": "b8ca8e69c86b7260b7771d652e125069144f6ffbf5de7895877ac68efc52abbd"
+      },
+      "size": 9602495
     }
   ]
 }

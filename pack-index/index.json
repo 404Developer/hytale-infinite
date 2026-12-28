@@ -5,7 +5,7 @@
     {
       "id": "hytale-infinite",
       "name": "Hytale: Infinite",
-      "summary": "Grow ores and gems, automate workshops, run freight trains and power factories with fission reactors.",
+      "summary": "Program Rovers, grow resources, run freight trains and automate factories with Lua computers and logic circuits.",
       "authors": [
         "Hytale: Infinite team"
       ],
@@ -13,10 +13,10 @@
         "official",
         "kitchen sink"
       ],
-      "version": "0.0.9",
+      "version": "0.0.10",
       "url": "../packs/hytale-infinite/pack.json",
       "website": "https://github.com/404Developer/hytale-infinite",
-      "modCount": 5
+      "modCount": 6
     }
   ]
 }
